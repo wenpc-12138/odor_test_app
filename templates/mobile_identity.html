@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<!-- Copyright (c) 2026 qiumaimai - Licensed under the MIT License. See the LICENSE file. -->
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>选择嗅辨员身份</title>
+    <style>
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Microsoft YaHei", sans-serif;
+            background: #f5f5f5;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .identity-card {
+            background: #fff;
+            border-radius: 16px;
+            padding: 32px 24px;
+            width: 90%;
+            max-width: 360px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+            text-align: center;
+        }
+        .identity-card h2 {
+            font-size: 18px;
+            margin-bottom: 4px;
+        }
+        .identity-card .subtitle {
+            font-size: 13px;
+            color: #999;
+            margin-bottom: 24px;
+        }
+        .sniffer-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .sniffer-btn {
+            padding: 14px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 15px;
+            font-weight: 500;
+            background: #fff;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: left;
+        }
+        .sniffer-btn:hover, .sniffer-btn:active {
+            border-color: #0078D4;
+            background: #E8F4FD;
+        }
+        .sniffer-btn .name { font-size: 16px; }
+        .sniffer-btn .code { font-size: 12px; color: #999; }
+    </style>
+</head>
+<body>
+    <div class="identity-card">
+        <h2>选择嗅辨员身份</h2>
+        <p class="subtitle">实验: {{ experiment.sample_code }}</p>
+        <div class="sniffer-list" id="snifferList">
+            <div style="color:#999; padding:20px;">加载中...</div>
+        </div>
+    </div>
+
+    <script>
+        const expId = {{ experiment.id }};
+        async function loadSniffers() {
+            try {
+                const resp = await fetch('/api/sniffers');
+                const sniffers = await resp.json();
+                const list = document.getElementById('snifferList');
+                list.innerHTML = sniffers.map(s => `
+                    <button class="sniffer-btn" onclick="selectSniffer(${s.id}, '${s.name}')">
+                        <div class="name">${s.name}</div>
+                        <div class="code">${s.code}
+                            ${s.age ? ' · '+s.age+'岁' : ''}
+                        </div>
+                    </button>
+                `).join('');
+            } catch(err) {
+                document.getElementById('snifferList').innerHTML =
+                    '<div style="color:#C42B1C;">加载失败，请重试</div>';
+            }
+        }
+
+        async function selectSniffer(id, name) {
+            try {
+                const resp = await fetch('/api/mobile/set_sniffer', {
+                    method: 'POST',
+                    headers: {'Content-Type':'application/json'},
+                    body: JSON.stringify({sniffer_id: id})
+                });
+                if ((await resp.json()).success) {
+                    location.href = `/mobile/experiment/${expId}`;
+                }
+            } catch(err) {
+                alert('设置失败');
+            }
+        }
+
+        loadSniffers();
+    </script>
+</body>
+</html>

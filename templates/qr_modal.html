@@ -1,0 +1,235 @@
+<!-- Copyright (c) 2026 qiumaimai - Licensed under the MIT License. See the LICENSE file. -->
+<!-- 网络连接管理面板 -->
+<div class="network-overlay" id="qrOverlay" onclick="if(event.target===this) closeQR()">
+    <div class="network-modal">
+        <div class="network-modal-header">
+            <h3>网络连接管理</h3>
+            <button class="network-close-btn" onclick="closeQR()">X</button>
+        </div>
+
+        <!-- 当前状态 -->
+        <div class="network-mode-display">
+            <div class="mode-icon" id="modeIcon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#605E5C" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1"/></svg></div>
+            <div class="mode-info">
+                <div class="mode-name" id="modeName">检测中...</div>
+                <div class="mode-desc" id="modeDesc"></div>
+            </div>
+            <div class="mode-status-badge" id="modeBadge" style="background:#E8F4FD;color:#0078D4;">检测中</div>
+        </div>
+
+        <!-- 模式切换标签 -->
+        <div class="network-mode-tabs">
+            <button class="mode-tab active" id="tabLan" onclick="switchNetTab('lan')"> LAN 局域网</button>
+            <button class="mode-tab" id="tabAp" onclick="switchNetTab('ap')"> AP 热点</button>
+        </div>
+
+        <!-- LAN 面板 -->
+        <div class="network-tab-content" id="lanPanel">
+            <p class="network-tab-desc">电脑与手机连接同一个WiFi后，手机扫描二维码即可访问。</p>
+            <div class="qr-section">
+                <img id="qrImage" src="/api/qrcode" alt="二维码" style="width:200px;height:200px;border:1px solid #e0e0e0;border-radius:8px;padding:6px;background:#fff;" />
+                <div class="qr-url-box" id="qrUrl" onclick="copyQrUrl()" title="点击复制">加载中...</div>
+                <button class="btn btn-primary btn-sm" onclick="copyQrUrl()" style="margin-top:6px;"> 复制链接</button>
+            </div>
+            <p class="network-tip"> 手机需与电脑连接同一WiFi</p>
+            <button class="btn btn-success btn-block" onclick="applyNetMode('lan')"> 使用 LAN 模式</button>
+        </div>
+
+        <!-- AP 面板 -->
+        <div class="network-tab-content" style="display:none;" id="apPanel">
+            <p class="network-tab-desc">电脑发射WiFi热点，手机直接连接电脑热点即可访问。</p>
+            <div class="hotspot-config">
+                <div class="form-group">
+                    <label class="form-label">WiFi 名称</label>
+                    <input type="text" class="form-control" id="hotspotSSID" value="OdorTest-AP">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">WiFi 密码（至少8位）</label>
+                    <input type="text" class="form-control" id="hotspotPwd" value="odor123456">
+                </div>
+            </div>
+            <!-- 热点启动后的二维码 -->
+            <div class="qr-section" id="apQrSection" style="display:none;">
+                <p style="margin:0 0 8px;font-size:13px;color:#666;"> 手机连接热点后扫码访问：</p>
+                <img id="apQrImage" src="/api/qrcode" alt="二维码" style="width:180px;height:180px;border:1px solid #e0e0e0;border-radius:8px;padding:6px;background:#fff;" />
+                <div class="qr-url-box" id="apQrUrl" onclick="copyApQrUrl()" title="点击复制">加载中...</div>
+                <button class="btn btn-primary btn-sm" onclick="copyApQrUrl()" style="margin-top:6px;"> 复制链接</button>
+            </div>
+            <div class="hotspot-status" id="hsStatusBox" style="display:none;">
+                <div class="hotspot-status-row"><span>状态：</span><span id="hsBadge" class="badge" style="background:#DFF6DD;color:#10893E;">运行中</span></div>
+                <div class="hotspot-status-row"><span>WiFi：</span><strong id="hsSSID">-</strong></div>
+                <div class="hotspot-status-row"><span>访问地址：</span><strong style="color:#0078D4;" id="hsURL">-</strong></div>
+                <div class="hotspot-status-row"><span>已连接：</span><span id="hsClients">0</span> 台</div>
+            </div>
+            <div class="hotspot-actions">
+                <button class="btn btn-primary" id="btnHsStart" onclick="doStartHotspot()">启动热点</button>
+                <button class="btn btn-danger" id="btnHsStop" onclick="doStopHotspot()" style="display:none;">停止热点</button>
+            </div>
+            <p class="network-tip" style="margin-top:4px;"> 手机搜索WiFi "<span id="tipSSID">OdorTest-AP</span>" 连接后访问</p>
+            <button class="btn btn-success btn-block" onclick="applyNetMode('ap')"> 使用 AP 模式</button>
+        </div>
+    </div>
+</div>
+
+<script>
+var _netState = {mode:'lan', lan_ip:'', port:5000, hotspot:{active:false,ssid:'',ip:'',connected_clients:0}};
+
+// ===== 旧版兼容函数 =====
+async function openQR() {
+    document.getElementById('qrOverlay').classList.add('show');
+    await refreshNetState();
+}
+function closeQR() {
+    document.getElementById('qrOverlay').classList.remove('show');
+}
+
+// ===== 刷新状态 =====
+async function refreshNetState() {
+    try {
+        var r = await fetch('/api/network/status');
+        _netState = await r.json();
+    } catch(e) { console.error(e); }
+    updateNetUI();
+}
+
+function updateNetUI() {
+    var s = _netState;
+    var isAp = s.mode === 'ap';
+    // 模式图标
+    var modeIcon = document.getElementById('modeIcon');
+    if (isAp) {
+        modeIcon.innerHTML = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#CA5010" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v4"/><path d="M12 18v4"/><path d="M4.93 4.93l2.83 2.83"/><path d="M16.24 16.24l2.83 2.83"/><path d="M2 12h4"/><path d="M18 12h4"/><path d="M4.93 19.07l2.83-2.83"/><path d="M16.24 7.76l2.83-2.83"/></svg>';
+    } else {
+        modeIcon.innerHTML = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#0078D4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1"/></svg>';
+    }
+    document.getElementById('modeName').textContent = isAp ? 'AP 热点模式' : 'LAN 局域网模式';
+    document.getElementById('modeDesc').textContent = isAp ? '电脑发射WiFi，手机连接电脑' : '电脑与手机连接同一WiFi';
+    var b = document.getElementById('modeBadge');
+    if (isAp) {
+        b.textContent = s.hotspot && s.hotspot.active ? '热点运行中' : '热点未启动';
+        b.style.cssText = s.hotspot && s.hotspot.active ? 'background:#DFF6DD;color:#10893E;' : 'background:#FFF4CE;color:#CA5010;';
+    } else {
+        b.textContent = s.lan_ip ? '已连接' : '无网络';
+        b.style.cssText = s.lan_ip ? 'background:#E8F4FD;color:#0078D4;' : 'background:#FDE7E9;color:#C42B1C;';
+    }
+    // 标签切换
+    document.getElementById('tabLan').className = isAp ? 'mode-tab' : 'mode-tab active';
+    document.getElementById('tabAp').className = isAp ? 'mode-tab active' : 'mode-tab';
+    document.getElementById('lanPanel').style.display = isAp ? 'none' : 'block';
+    document.getElementById('apPanel').style.display = isAp ? 'block' : 'none';
+    // LAN QR
+    if (s.lan_ip) {
+        var url = 'http://' + s.lan_ip + ':' + s.port + '/login';
+        document.getElementById('qrUrl').textContent = url;
+        document.getElementById('qrImage').src = '/api/qrcode?url=' + encodeURIComponent(url) + '&t=' + Date.now();
+    }
+    // 热点状态
+    var hs = s.hotspot || {};
+    document.getElementById('hsStatusBox').style.display = hs.active ? 'block' : 'none';
+    document.getElementById('btnHsStart').style.display = hs.active ? 'none' : 'inline-flex';
+    document.getElementById('btnHsStop').style.display = hs.active ? 'inline-flex' : 'none';
+    // AP 二维码
+    var apQrSection = document.getElementById('apQrSection');
+    if (hs.active) {
+        document.getElementById('hsSSID').textContent = hs.ssid || '-';
+        var hsUrl = 'http://' + (hs.ip || '192.168.137.1') + ':' + s.port + '/login';
+        document.getElementById('hsURL').textContent = hsUrl;
+        document.getElementById('hsClients').textContent = hs.connected_clients || 0;
+        // 显示AP二维码
+        apQrSection.style.display = 'block';
+        document.getElementById('apQrUrl').textContent = hsUrl;
+        document.getElementById('apQrImage').src = '/api/qrcode?url=' + encodeURIComponent(hsUrl) + '&t=' + Date.now();
+    } else {
+        apQrSection.style.display = 'none';
+    }
+}
+
+function switchNetTab(t) {
+    _netState.mode = t;
+    updateNetUI();
+}
+
+async function applyNetMode(m) {
+    try {
+        var r = await fetch('/api/network/mode/switch', {
+            method:'POST',
+            headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({mode:m})
+        });
+        var d = await r.json();
+        showNetToast(d.message || '切换成功', d.success?'success':'error');
+        await refreshNetState();
+        if (m==='ap' && !_netState.hotspot.active) setTimeout(doStartHotspot, 400);
+        if (typeof updateNetIndicator === 'function') updateNetIndicator();
+    } catch(e) { showNetToast('操作失败', 'error'); }
+}
+
+async function doStartHotspot() {
+    var ssid = document.getElementById('hotspotSSID').value.trim() || 'OdorTest-AP';
+    var pwd = document.getElementById('hotspotPwd').value.trim() || 'odor123456';
+    if (pwd.length<8) { showNetToast('密码至少8位', 'error'); return; }
+    var btn = document.getElementById('btnHsStart');
+    btn.disabled = true; btn.textContent = ' 启动中...';
+    try {
+        var r = await fetch('/api/network/hotspot/start', {
+            method:'POST',
+            headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({ssid:ssid, password:pwd})
+        });
+        var d = await r.json();
+        showNetToast(d.message||d.error||'完成', d.success?'success':'error');
+        await refreshNetState();
+        if (typeof updateNetIndicator === 'function') updateNetIndicator();
+    } catch(e) { showNetToast('操作失败', 'error'); }
+    btn.disabled = false; btn.textContent = '启动热点';
+}
+
+async function doStopHotspot() {
+    var btn = document.getElementById('btnHsStop');
+    btn.disabled = true; btn.textContent = ' 停止中...';
+    try {
+        var r = await fetch('/api/network/hotspot/stop', {method:'POST'});
+        var d = await r.json();
+        showNetToast(d.message||'已停止', d.success?'success':'error');
+        await refreshNetState();
+        if (typeof updateNetIndicator === 'function') updateNetIndicator();
+    } catch(e) { showNetToast('操作失败', 'error'); }
+    btn.disabled = false; btn.textContent = '停止热点';
+}
+
+function copyQrUrl() {
+    var u = document.getElementById('qrUrl').textContent;
+    if (!u) return;
+    navigator.clipboard.writeText(u).then(function(){ showNetToast('已复制！', 'success'); })
+    .catch(function(){
+        var t = document.createElement('textarea'); t.value = u;
+        document.body.appendChild(t); t.select();
+        document.execCommand('copy'); document.body.removeChild(t);
+        showNetToast('已复制！', 'success');
+    });
+}
+
+function copyApQrUrl() {
+    var u = document.getElementById('apQrUrl').textContent;
+    if (!u) return;
+    navigator.clipboard.writeText(u).then(function(){ showNetToast('已复制！', 'success'); })
+    .catch(function(){
+        var t = document.createElement('textarea'); t.value = u;
+        document.body.appendChild(t); t.select();
+        document.execCommand('copy'); document.body.removeChild(t);
+        showNetToast('已复制！', 'success');
+    });
+}
+
+function showNetToast(msg, type) {
+    var e = document.createElement('div');
+    e.className = 'toast-msg toast-' + (type||'info');
+    e.textContent = msg;
+    document.body.appendChild(e);
+    setTimeout(function(){ e.classList.add('toast-fadeout'); setTimeout(function(){ if(e.parentNode)e.remove(); },300); },2500);
+}
+
+document.getElementById('hotspotSSID').addEventListener('input', function(){
+    document.getElementById('tipSSID').textContent = this.value || 'OdorTest-AP';
+});
+</script>

@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<!-- Copyright (c) 2026 qiumaimai - Licensed under the MIT License. See the LICENSE file. -->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>上岗证考核 - HJ 1262 附录B.2</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:-apple-system,sans-serif;background:#f5f7fa;min-height:100vh;padding:16px;}
+.header{text-align:center;padding:20px 0;}
+.header h2{font-size:20px;color:#333;}
+.subtitle{font-size:13px;color:#999;margin-top:4px;}
+.progress-bar{height:6px;background:#e0e0e0;border-radius:3px;margin:12px 0;overflow:hidden;}
+.progress-fill{height:100%;background:#10893E;border-radius:3px;transition:width 0.3s;}
+.question-card{background:#fff;border-radius:12px;padding:20px;box-shadow:0 2px 8px rgba(0,0,0,0.08);margin-bottom:16px;}
+.question-card h3{font-size:16px;color:#333;margin-bottom:4px;}
+.hint{font-size:13px;color:#666;margin-bottom:16px;}
+.bag-options{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}
+.bag-btn{padding:14px 8px;border:2px solid #e0e0e0;border-radius:10px;text-align:center;cursor:pointer;transition:all 0.2s;background:#fff;font-size:14px;}
+.bag-btn:hover,.bag-btn:active{border-color:#0078D4;background:#E8F4FD;}
+.bag-btn.selected{border-color:#0078D4;background:#0078D4;color:#fff;font-weight:600;}
+.bag-btn.correct{border-color:#10893E;background:#DFF6DD;}
+.bag-btn.wrong{border-color:#C42B1C;background:#FDE7E9;}
+.bag-btn:disabled{opacity:0.7;cursor:default;}
+.bag-label{font-size:18px;font-weight:700;display:block;margin-bottom:2px;}
+.bag-name{font-size:10px;color:#999;}
+.bag-btn.selected .bag-name{color:#rgba(255,255,255,0.8);}
+.odorant-name{font-size:18px;font-weight:700;color:var(--primary,#0078D4);margin-bottom:8px;}
+.select-count{font-size:12px;color:#999;margin-top:6px;text-align:center;}
+.btn{display:block;width:100%;padding:14px;border:none;border-radius:10px;font-size:16px;font-weight:600;cursor:pointer;text-align:center;margin-top:16px;}
+.btn-primary{background:#0078D4;color:#fff;}
+.btn-primary:disabled{background:#ccc;}
+.btn-outline{background:#fff;color:#0078D4;border:2px solid #0078D4;}
+.result-card{background:#fff;border-radius:12px;padding:24px;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,0.08);}
+.result-icon{font-size:60px;margin-bottom:16px;}
+.pass-text{font-size:24px;font-weight:700;color:#10893E;}
+.fail-text{font-size:24px;font-weight:700;color:#C42B1C;}
+.detail-row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #f0f0f0;font-size:14px;}
+.retry-info{font-size:13px;color:#666;margin:12px 0;padding:8px;background:#FFF4CE;border-radius:6px;}
+</style>
+</head>
+<body>
+<div class="header" id="header">
+    <h2> 上岗证考核</h2>
+    <div class="subtitle">HJ 1262-2022 附录 B.2 · 第{{ test.test_round }}次考核 · {{ test.test_date }}</div>
+</div>
+<div class="progress-bar" id="progressBar"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+
+<div id="testContainer"></div>
+<div id="resultContainer"></div>
+
+<script>
+const TEST_ID={{ test.id }};
+const ANSWERS={{ answered|tojson }};
+const ODORANTS={{ odorants|tojson }};
+
+// 生成5袋题目
+function generateQuestions(){
+    const qs=[];
+    let i=1;
+    for(const[k,name]of Object.entries(ODORANTS)){
+        const bags=['A','B','C','D','E'];
+        qs.push({id:i,odorant_key:k,odorant_name:name,bags});
+        i++;
+    }
+    return qs;
+}
+
+const allQuestions=generateQuestions();
+let currentQ=0,userAnswers={},submitted=false;
+
+function showProgress(){
+    const done=Object.keys(userAnswers).length;
+    const pct=(done/allQuestions.length)*100;
+    document.getElementById('progressFill').style.width=pct+'%';
+}
+
+function renderQuestion(){
+    if(currentQ>=allQuestions.length){checkAllDone();return;}
+    const q=allQuestions[currentQ];
+    let h=`<div class="question-card"><h3>第 ${currentQ+1}/${allQuestions.length} 题</h3>
+        <div class="odorant-name">${q.odorant_name}</div>
+        <div class="hint">请选出<strong>2条有臭液的嗅辨条</strong>（共5条：A~E，其中3条无臭、2条有臭）</div>
+        <div class="bag-options">`;
+    for(const bag of q.bags){
+        const sel=q._selected?q._selected.includes(bag):false;
+        h+=`<div class="bag-btn${sel?' selected':''}" data-bag="${bag}" onclick="toggleBagSelect(this,'${bag}')"><span class="bag-label">${bag}</span><span class="bag-name">嗅辨条</span></div>`;
+    }
+    h+=`</div><div class="select-count" id="selCount_${currentQ}">已选 ${q._selected?q._selected.length:0}/2</div>`;
+    if(ANSWERS[q.odorant_key]){
+        h+=`<div style="margin-top:12px;font-size:13px;color:${ANSWERS[q.odorant_key].correct?'#10893E':'#C42B1C'}">已答题：${ANSWERS[q.odorant_key].correct?'':''}</div>`;
+    }
+    h+=`<button class="btn btn-primary" id="submitBtn" onclick="submitCurrent()" ${ANSWERS[q.odorant_key]?'disabled':''}>${ANSWERS[q.odorant_key]?'已提交':'确认 (选2个)'}</button>`;
+    if(currentQ>0)h+=`<button class="btn btn-outline" onclick="prevQuestion()" style="margin-top:8px;">← 上一题</button>`;
+    h+=`</div>`;
+    document.getElementById('testContainer').innerHTML=h;
+}
+
+function toggleBagSelect(btn,bag){
+    if(submitted||ANSWERS[allQuestions[currentQ].odorant_key])return;
+    const q=allQuestions[currentQ];
+    if(!q._selected)q._selected=[];
+    if(q._selected.includes(bag)){q._selected=q._selected.filter(b=>b!==bag);btn.classList.remove('selected');}
+    else{if(q._selected.length>=2)return;q._selected.push(bag);btn.classList.add('selected');}
+    document.getElementById('selCount_'+currentQ).textContent='已选 '+q._selected.length+'/2';
+    const submitBtn=document.getElementById('submitBtn');
+    submitBtn.disabled=q._selected.length!==2;
+    submitBtn.textContent=q._selected.length===2?'确认提交':'确认 (选2个)';
+}
+
+function prevQuestion(){if(currentQ>0){currentQ--;renderQuestion();showProgress();}}
+
+async function submitCurrent(){
+    const q=allQuestions[currentQ];
+    if(!q._selected||q._selected.length!==2){alert('请选择2条有臭液的嗅辨条');return;}
+    const answers={...userAnswers};
+    answers[q.odorant_key]=[...q._selected];
+    try{
+        const r=await fetch('/api/certification/submit_mobile_answers',{method:'POST',headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({test_id:TEST_ID,answers})});
+        if(!r.ok){
+            const text=await r.text();
+            if(text.startsWith('<!DOCTYPE')||text.startsWith('<!doctype')){
+                alert('登录已过期，请重新登录');location.href='/login';return;
+            }
+            throw new Error('服务器错误('+r.status+'): '+text.substring(0,200));
+        }
+        const d=await r.json();
+        if(d.success){
+            userAnswers[q.odorant_key]=q._selected;
+            if(d.results[q.odorant_key]){
+                ANSWERS[q.odorant_key]={correct:d.results[q.odorant_key]==='pass',selected:q._selected.join(',')};
+            }
+            showProgress();
+            if(d.final||d.passed){showResult(d);return;}
+            currentQ++;renderQuestion();
+        }else alert(d.message);
+    }catch(e){alert('提交失败:'+e.message);}
+}
+
+function checkAllDone(){
+    if(Object.keys(ANSWERS).length===allQuestions.length){renderQuestion();}
+}
+
+function showResult(d){
+    submitted=true;
+    document.getElementById('testContainer').innerHTML='';
+    const passed=d.passed;
+    let h=`<div class="result-card">
+        <div class="result-icon">${passed?'':''}</div>
+        <div class="${passed?'pass-text':'fail-text'}">${passed?'恭喜！全部通过 ':'未全部通过 '}</div>
+        <p style="margin:8px 0;color:#666;">${d.message}</p>`;
+    if(!passed)h+=`<div class="retry-info"> 可以重新进行考核，需要全部正确方可获得授权</div>`;
+    h+=`<div style="margin-top:16px;text-align:left;">`;
+    for(const[k,name]of Object.entries(ODORANTS)){
+        const res=d.results[k],selected=userAnswers[k]?userAnswers[k].join(','):'-';
+        h+=`<div class="detail-row"><span>${name}</span><span style="color:${res==='pass'?'#10893E':'#C42B1C'}">${selected} ${res==='pass'?'':''}</span></div>`;
+    }
+    h+=`</div>`;
+    if(!passed)h+=`<button class="btn btn-primary" onclick="retryTest()" style="margin-top:16px;"> 重新测试</button>`;
+    h+=`<a href="/mobile" class="btn btn-outline" style="display:block;margin-top:8px;text-decoration:none;">返回首页</a></div>`;
+    document.getElementById('resultContainer').innerHTML=h;
+}
+
+async function retryTest(){
+    // 调用后端重置
+    await fetch('/api/certification/test/'+TEST_ID+'/reset',{method:'POST'});
+    userAnswers={};currentQ=0;submitted=false;
+    allQuestions.forEach(q=>{q._selected=[];delete ANSWERS[q.odorant_key];});
+    document.getElementById('resultContainer').innerHTML='';renderQuestion();showProgress();}
+
+// 初始化
+showProgress();
+renderQuestion();
+</script>
+</body>
+</html>

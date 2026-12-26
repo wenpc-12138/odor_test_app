@@ -1,0 +1,203 @@
+<div align="center">
+
+# 三点比较式臭袋法（HJ 1262）嗅辨实验管理系统
+
+**Odor Measurement Experiment Management System**
+
+[![License](https://img.shields.io/badge/license-MIT-green.svg)](./LICENSE)
+![Python](https://img.shields.io/badge/python-3.11%2B-blue.svg)
+![Flask](https://img.shields.io/badge/flask-3.x-black.svg)
+
+</div>
+
+---
+
+## 1. 简介
+
+面向环境检测机构与监测站的**三点比较式臭袋法（HJ 1262）**嗅辨实验管理系统。覆盖实验创建、配气稀释轮次、
+嗅辨员手机端作答、阈值与正解率计算、t 检验判定、校核审核、报告导出、档案归档的全流程。
+
+## 2. 特性
+
+- **局域网多端协同** — 单机部署，配气师在 PC 端配气，嗅辨员手机扫码作答，数据实时汇总
+- **角色体系** — 系统管理员 / 配气师 / 嗅辨师 / 校核验证 / 审核 / 档案管理
+- **标准算法** — 阈值计算、正解率、固定污染源 t 检验、稀释轮次规则（10→100→1000…）
+- **嗅辨能力管理** — 人员档案、合格证管理、阈值嗅辨与强制选择测试、到期提醒
+- **报告与导出** — PDF / Excel 报告与原始记录、操作审计日志、档案受控号
+- **双运行形态** — Flask Web 服务（`run.py`）或单文件 Windows 桌面程序（`build.bat`）
+
+## 3. 技术栈
+
+| 层次 | 选型 |
+|---|---|
+| 后端 | Python 3.11、Flask 3.x、Flask-SQLAlchemy、Flask-CORS |
+| 数据库 | SQLite（主库 `experiment.db`，人员/合格证/账户/选取实验为独立库） |
+| 前端 | Jinja2 模板、原生 JavaScript / CSS（无构建步骤） |
+| 导出 | ReportLab（PDF）、openpyxl（Excel）、qrcode（二维码） |
+| 桌面壳 | pywebview（WebView2，仅打包版） |
+
+## 4. 安装与运行
+
+**依赖**：Python 3.11+；Windows 10/11（打包版另需 WebView2 运行时）
+
+```bash
+python -m venv .venv
+.venv\Scripts\activate          # Windows
+# source .venv/bin/activate      # Linux / macOS
+
+pip install -r requirements.txt
+python run.py                   # http://127.0.0.1:5000
+```
+
+首次启动自动建库并写入默认账号：
+
+| 账号 | 密码 | 角色 |
+|---|---|---|
+| `admin` | `admin123` | 系统管理员 |
+| `pc_operator` | `pc123` | 配气师 |
+| `sniffer` | `sn123` | 嗅辨师 |
+
+部署前请修改默认密码。
+
+**单文件 EXE**
+
+```bat
+build.bat
+```
+
+产物位于 `dist\`。`entry.py` 为桌面启动器：检查 5000 端口防火墙规则、打开 WebView2 窗口、
+轮询 `/api/health` 显示启动进度。
+
+**数据目录**
+
+- 开发模式：`test_instance\experiment.db`（自动创建）
+- 打包模式（`ODOR_PACKAGED=1`）：可执行文件同级 `instance\`，日志在 `data\`
+- 环境变量 `ODOR_DB_PATH` 可指定主库路径
+
+**业务流转**
+
+1. 管理员：建立嗅辨员档案、分配账号与角色、维护合格证
+2. 配气师：新建实验 → 选择样品类型与嗅辨员 → 创建稀释轮次（稀释倍数 / 注入量 / 有臭气袋号）→ 开始嗅辨实验
+3. 嗅辨员：同一局域网内扫码进入，逐轮作答
+4. 系统：计算阈值、正解率与 t 检验结论
+5. 校核 / 审核 / 档案：复核签发、导出报告、归档受控号
+
+## 5. 目录结构
+
+```
+odor_test_app-clean/
+├── app.py                   Flask 应用与全部业务路由
+├── entry.py                 桌面启动器（UAC 提权 / 防火墙 / pywebview / 启动页）
+├── run.py                   Web 服务启动入口
+├── models.py                SQLAlchemy 数据模型
+├── db_manager.py            人员 / 合格证 / 账户 / 选取实验 独立库封装
+├── calculator.py            HJ 1262 算法：阈值、正解率、t 检验
+├── gb_round.py              国标稀释轮次规则
+├── export_utils.py          PDF / Excel 报告与记录导出
+├── audit_logger.py          操作审计日志
+├── logger_config.py         日志初始化与轮转
+├── network_manager.py       网卡 / 局域网模式 / 热点管理
+├── seed_manager.py          示例实验数据生成
+├── init_independent_dbs.py  初始化独立数据库
+├── requirements.txt         依赖
+├── build.bat                PyInstaller 打包脚本
+├── odor_app.spec            PyInstaller 配置
+├── admin_manifest.xml       Windows 清单（UAC）
+├── LICENSE                  MIT License
+├── fonts/                   中文 PDF 导出字体（Noto Sans / Serif SC）
+├── static/
+│   ├── css/style.css        全局样式
+│   └── js/personnel.js, certification.js
+└── templates/               23 个页面模板
+    ├── login.html           登录
+    ├── admin_dashboard.html 管理员工作台
+    ├── pc_dashboard.html    配气师工作台
+    ├── pc_experiment.html   实验详情 · 配气
+    ├── mobile_*.html        嗅辨员手机端
+    ├── threshold_sniff.html 阈值嗅辨测试
+    ├── verification*.html   校核 / 验证
+    ├── review*.html         审核中心
+    ├── archive*.html        档案归档
+    ├── personnel.html       嗅辨员资料
+    ├── certification.html   嗅辨员合格证
+    ├── control_number.html  受控号管理
+    ├── audit_log.html       操作审计日志
+    └── network_panel.html, qr_modal.html
+```
+
+## 6. 许可证
+
+[MIT License](./LICENSE)
+
+---
+
+## 1. Introduction
+
+A **triangle odor bag method (HJ 1262)** olfactory panel experiment management system for
+environmental testing laboratories and monitoring stations. It covers the full workflow:
+experiment creation, dilution rounds, sniffer answer collection on mobile over LAN, threshold
+and correct-rate computation, t-test evaluation, review and sign-off, report export, and
+archiving.
+
+## 2. Features
+
+- **LAN multi-device collaboration** — single-host deployment; operators prepare bags on
+  desktop, sniffers answer on mobile via QR code, results aggregate in real time
+- **Role system** — administrator, gas operator, sniffer, verifier, reviewer, archivist
+- **Standard algorithms** — threshold, correct-rate, stationary-source t-test, dilution round
+  rules (10→100→1000…)
+- **Competency management** — personnel records, certification, threshold and forced-choice
+  tests, expiry reminders
+- **Reporting & export** — PDF / Excel reports and raw records, audit log, archive control numbers
+- **Two run modes** — Flask web service (`run.py`) or single-file Windows desktop app (`build.bat`)
+
+## 3. Tech Stack
+
+| Layer | Choice |
+|---|---|
+| Backend | Python 3.11, Flask 3.x, Flask-SQLAlchemy, Flask-CORS |
+| Database | SQLite (`experiment.db`; personnel / certification / account / selection are separate DBs) |
+| Frontend | Jinja2 templates, vanilla JavaScript / CSS (no build step) |
+| Export | ReportLab (PDF), openpyxl (Excel), qrcode |
+| Desktop shell | pywebview (WebView2, packaged build only) |
+
+## 4. Installation & Usage
+
+**Requirements**: Python 3.11+; Windows 10/11 (packaged build also needs WebView2 runtime)
+
+```bash
+python -m venv .venv
+.venv\Scripts\activate          # Windows
+# source .venv/bin/activate      # Linux / macOS
+
+pip install -r requirements.txt
+python run.py                   # http://127.0.0.1:5000
+```
+
+The database and default accounts are created on first start: `admin / admin123`
+(administrator), `pc_operator / pc123` (gas operator), `sniffer / sn123` (sniffer).
+Change these credentials before real use.
+
+**Single-file EXE**
+
+```bat
+build.bat
+```
+
+Output goes to `dist\`. `entry.py` is the desktop launcher: it ensures the firewall rule for
+port 5000, opens a WebView2 window, and shows a splash screen while polling `/api/health`.
+
+**Data directories**
+
+- Development: `test_instance\experiment.db` (auto-created)
+- Packaged (`ODOR_PACKAGED=1`): `instance\` next to the executable, logs in `data\`
+- Override the main database with `ODOR_DB_PATH`
+
+## 5. Project Structure
+
+See the annotated tree in section 5 of the Chinese part above — source files at the repository
+root, templates in `templates/`, assets in `static/`, export fonts in `fonts/`.
+
+## 6. License
+
+[MIT License](./LICENSE)

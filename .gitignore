@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+env/
+
+# Runtime data
+instance/
+test_instance/
+data/
+logs/
+*.db
+*.sqlite3
+
+# Build output
+build/
+dist/
+dist-isolated/
+build-isolated/
+*.spec.bak
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

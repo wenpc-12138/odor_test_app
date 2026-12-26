@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<!-- Copyright (c) 2026 qiumaimai - Licensed under the MIT License. See the LICENSE file. -->
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>嗅辨操作 - {{ experiment.sample_code }}</title>
+    <style>
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Microsoft YaHei", sans-serif;
+            background: #FAF9F8;
+            min-height: 100vh;
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+        .header {
+            background: linear-gradient(135deg, #0078D4, #005A9E);
+            color: #fff;
+            padding: 12px 16px;
+            padding-top: calc(12px + env(safe-area-inset-top));
+            text-align: center;
+        }
+        .header .round-info {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+        .header .dilution-number {
+            font-size: 36px;
+            font-weight: 700;
+            margin: 8px 0;
+        }
+        .header .dilution-label {
+            font-size: 13px;
+            opacity: 0.8;
+        }
+        .mobile-net-banner {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 6px 14px; background: #f8f9fa;
+            border-bottom: 1px solid #e0e0e0; font-size: 12px;
+        }
+        .mobile-net-banner .banner-mode {
+            display: flex; align-items: center; gap: 6px;
+            font-weight: 500; color: #555;
+        }
+        .mobile-net-banner .banner-dot {
+            width: 7px; height: 7px; border-radius: 50%;
+        }
+        .mobile-net-banner .banner-dot.lan { background: #0078D4; }
+        .mobile-net-banner .banner-dot.ap { background: #CA5010; }
+        .mobile-net-banner .banner-switch {
+            padding: 3px 10px; border-radius: 12px;
+            border: 1px solid #d0d0d0; background: #fff;
+            font-size: 11px; cursor: pointer; color: #555;
+        }
+        .main-content {
+            padding: 20px 16px;
+            max-width: 480px;
+            margin: 0 auto;
+        }
+        .instruction {
+            background: #fff;
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 20px;
+            text-align: center;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+        .instruction .icon {
+            font-size: 32px;
+            margin-bottom: 8px;
+        }
+        .instruction .text {
+            font-size: 15px;
+            font-weight: 500;
+            color: #333;
+        }
+        .instruction .hint {
+            font-size: 12px;
+            color: #999;
+            margin-top: 4px;
+        }
+        .bag-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+        .bag-card {
+            background: #fff;
+            border: 3px solid #e0e0e0;
+            border-radius: 16px;
+            padding: 24px 12px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        .bag-card:active { transform: scale(0.95); }
+        .bag-card:hover { border-color: #6BB5E8; }
+        .bag-card.selected {
+            border-color: #0078D4;
+            background: #E8F4FD;
+            box-shadow: 0 0 0 3px rgba(0,120,212,0.2);
+        }
+        .bag-card .bag-letter {
+            font-size: 48px;
+            font-weight: 700;
+            color: #0078D4;
+        }
+        .bag-card .bag-label {
+            font-size: 13px;
+            color: #666;
+            margin-top: 4px;
+        }
+        .bag-card.selected .bag-letter {
+            color: #005A9E;
+        }
+        .confidence-section {
+            background: #fff;
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 16px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+        .confidence-title {
+            font-size: 14px;
+            font-weight: 500;
+            margin-bottom: 12px;
+            color: #333;
+        }
+        .confidence-options {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        .confidence-btn {
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            text-align: center;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.2s;
+            background: #fff;
+        }
+        .confidence-btn:active { transform: scale(0.97); }
+        .confidence-btn.selected {
+            border-color: #0078D4;
+            background: #E8F4FD;
+            color: #0078D4;
+        }
+        .confidence-btn .emoji { font-size: 20px; display:block; margin-bottom:4px; }
+        .submit-btn {
+            width: 100%;
+            padding: 16px;
+            background: linear-gradient(135deg, #0078D4, #005A9E);
+            color: #fff;
+            border: none;
+            border-radius: 12px;
+            font-size: 17px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 4px 12px rgba(0,120,212,0.3);
+        }
+        .submit-btn:active { transform: scale(0.98); }
+        .submit-btn:disabled {
+            background: #ccc;
+            box-shadow: none;
+            cursor: not-allowed;
+        }
+        .progress-section {
+            background: #fff;
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 16px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+        .progress-bar-bg {
+            height: 8px;
+            background: #e0e0e0;
+            border-radius: 4px;
+            margin-top: 8px;
+            overflow: hidden;
+        }
+        .progress-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #0078D4, #10893E);
+            border-radius: 4px;
+            transition: width 0.5s;
+        }
+        .completed-state {
+            text-align: center;
+            padding: 40px 20px;
+        }
+        .completed-state .check-icon {
+            font-size: 64px;
+            margin-bottom: 16px;
+        }
+        .completed-state .message {
+            font-size: 18px;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 8px;
+        }
+        .completed-state .sub-message {
+            font-size: 14px;
+            color: #999;
+        }
+        .repetition-indicator {
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+        .rep-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #e0e0e0;
+            transition: all 0.3s;
+        }
+        .rep-dot.done { background: #10893E; }
+        .rep-dot.current {
+            background: #0078D4;
+            box-shadow: 0 0 0 4px rgba(0,120,212,0.2);
+        }
+        .rep-label {
+            font-size: 13px;
+            color: #666;
+            text-align: center;
+            margin-bottom: 8px;
+        }
+        .back-link {
+            text-align: center;
+            margin-top: 16px;
+        }
+        .back-link a {
+            color: #999;
+            text-decoration: none;
+            font-size: 13px;
+        }
+        .error-toast {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #C42B1C;
+            color: #fff;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 14px;
+            z-index: 1000;
+            animation: slideDown 0.3s;
+            display: none;
+        }
+        @keyframes slideDown {
+            from { transform: translateX(-50%) translateY(-100%); opacity: 0; }
+            to { transform: translateX(-50%) translateY(0); opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+    <div class="error-toast" id="errorToast"></div>
+
+    <div class="header">
+        <div class="round-info">
+            实验 {{ experiment.sample_code }} · 嗅辨员: {{ session.get('sniffer_name', '') }}
+        </div>
+        {% if is_pairing %}
+        <div style="padding:20px; font-size:16px;"> 配气师正在配气中，实验尚未开始...</div>
+        {% elif current_round and not already_done %}
+        <div class="dilution-number">{{ current_round.dilution_factor }}倍{{ sub_round_label }}</div>
+        <div class="dilution-label">
+            稀释倍数 · {{ sub_round_label }}配气
+            （共{{ repetition_count }}次）
+        </div>
+        {% elif already_done %}
+        <div style="padding:20px; font-size:16px;">等待下次配气或下一稀释倍数...</div>
+        {% else %}
+        <div style="padding:20px; font-size:16px;">等待配气师创建轮次...</div>
+        {% endif %}
+    </div>
+
+    <!-- 网络模式横幅 - 仅管理员可见 -->
+    {% if session.get('role') != 'sniffer' %}
+    <div class="mobile-net-banner" id="mobileNetBanner" onclick="openQR()">
+        <div class="banner-mode">
+            <span class="banner-dot lan" id="bannerDot"></span>
+            <span id="bannerText">检测中...</span>
+        </div>
+        <button class="banner-switch" onclick="event.stopPropagation();openQR();">切换</button>
+    </div>
+    {% endif %}
+
+    <div class="main-content">
+        {% if is_pairing %}
+        <!-- 配气阶段：等待实验开始 -->
+        <div class="completed-state">
+            <div class="check-icon"></div>
+            <div class="message">配气进行中</div>
+            <div class="sub-message">配气师正在准备嗅辨袋并创建稀释轮次，实验尚未开始，请耐心等待</div>
+        </div>
+        {% elif current_round and not already_done %}
+        <!-- 进度指示 -->
+        <div class="progress-section">
+            <div style="font-size:13px; color:#666; text-align:center;">
+                嗅辨进行中 · 稀释{{ current_round.dilution_factor }}倍{{ sub_round_label }}配气
+            </div>
+            <div class="progress-bar-bg">
+                <div class="progress-bar-fill" id="progressBar" style="width:0%"></div>
+            </div>
+            <div style="font-size:11px; color:#999; text-align:center; margin-top:4px;" id="progressText">
+                等待其他嗅辨员...
+            </div>
+        </div>
+
+        <!-- 配气次数指示 -->
+        <div class="rep-label">{{ sub_round_label }}配气 / 共 {{ repetition_count }} 次</div>
+        <div class="repetition-indicator" id="repDots">
+            {% for i in range(1, repetition_count + 1) %}
+            <div class="rep-dot {% if i == current_round.sub_round_number %}current{% elif i < current_round.sub_round_number %}done{% endif %}" id="repDot{{ i }}"></div>
+            {% endfor %}
+        </div>
+
+        <!-- 提示 -->
+        <div class="instruction">
+            <div class="icon"></div>
+            <div class="text">3只嗅辨袋中，有1只含有臭气样品</div>
+            <div class="hint">请嗅辨后选出你认为有臭气的那一只</div>
+        </div>
+
+        <!-- 袋子选择 -->
+        <div class="bag-grid" id="bagGrid">
+            <div class="bag-card" data-bag="A" onclick="selectBag('A')">
+                <div class="bag-letter">A</div>
+                <div class="bag-label">袋 A</div>
+            </div>
+            <div class="bag-card" data-bag="B" onclick="selectBag('B')">
+                <div class="bag-letter">B</div>
+                <div class="bag-label">袋 B</div>
+            </div>
+            <div class="bag-card" data-bag="C" onclick="selectBag('C')">
+                <div class="bag-letter">C</div>
+                <div class="bag-label">袋 C</div>
+            </div>
+        </div>
+
+        <!-- 自信度（仅环境空气/无组织排放需要，固定污染源只有正误判断） -->
+        {% if experiment.sample_type != 'stationary' %}
+        <div class="confidence-section">
+            <div class="confidence-title">你对判断的自信程度：</div>
+            <div class="confidence-options">
+                <div class="confidence-btn selected" data-confidence="certain" onclick="selectConfidence('certain')">
+                    <span class="emoji"></span> 肯定
+                </div>
+                <div class="confidence-btn" data-confidence="uncertain" onclick="selectConfidence('uncertain')">
+                    <span class="emoji"></span> 猜测
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- 提交 -->
+        <button class="submit-btn" id="submitBtn" disabled onclick="submitResult()">
+            确认提交
+        </button>
+
+        {% elif already_done %}
+        <div class="completed-state">
+            <div class="check-icon"></div>
+            <div class="message">本轮已完成</div>
+            <div class="sub-message">请等待配气师配置下一轮稀释倍数</div>
+        </div>
+        {% else %}
+        <div class="completed-state">
+            <div class="check-icon"></div>
+            <div class="message">等待配气中</div>
+            <div class="sub-message">配气师正在准备嗅辨袋，请稍候</div>
+        </div>
+        {% endif %}
+
+        <div class="back-link">
+            <a href="/mobile">← 返回实验列表</a>
+        </div>
+    </div>
+
+    <script>
+        let selectedBag = null;
+        let selectedConfidence = 'certain';
+        const repCount = {{ repetition_count }};
+        const expId = {{ experiment.id }};
+        {% if current_round %}
+        const roundId = {{ current_round.id }};
+        const currentSubRound = {{ current_round.sub_round_number }};
+        {% else %}
+        const roundId = null;
+        const currentSubRound = 1;
+        {% endif %}
+
+        function selectBag(bag) {
+            selectedBag = bag;
+            document.querySelectorAll('.bag-card').forEach(el => el.classList.remove('selected'));
+            document.querySelector(`[data-bag="${bag}"]`).classList.add('selected');
+            updateSubmitBtn();
+        }
+
+        function selectConfidence(confidence) {
+            selectedConfidence = confidence;
+            document.querySelectorAll('.confidence-btn').forEach(el => el.classList.remove('selected'));
+            document.querySelector(`[data-confidence="${confidence}"]`).classList.add('selected');
+        }
+
+        function updateSubmitBtn() {
+            document.getElementById('submitBtn').disabled = !selectedBag;
+        }
+
+        async function submitResult() {
+            if (!selectedBag) {
+                showToast('请先选择一只有臭气的袋子');
+                return;
+            }
+
+            const btn = document.getElementById('submitBtn');
+            btn.disabled = true;
+            btn.textContent = '提交中...';
+
+            try {
+                const resp = await fetch('/api/mobile/submit', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        round_id: roundId,
+                        experiment_id: expId,
+                        selected_bag: selectedBag,
+                        confidence: selectedConfidence
+                    })
+                });
+                const data = await resp.json();
+
+                if (data.success) {
+                    const msg = data.is_correct ? ' 回答正确！' : ' 回答错误';
+                    if (data.dilution_level_complete) {
+                        showToast(msg + ' 该稀释倍数全部配气完成！');
+                    } else if (data.sub_round_complete) {
+                        showToast(msg + ' 本次配气完成，进入下次配气...');
+                    } else {
+                        showToast(msg + ' 等待其他嗅辨员...');
+                    }
+
+                    // 提交后刷新页面，自动定位到下一个子轮次或等待状态
+                    setTimeout(() => location.reload(), 2000);
+                } else {
+                    showToast(data.message || '提交失败');
+                    btn.disabled = false;
+                    btn.textContent = '确认提交';
+                }
+            } catch(err) {
+                showToast('网络错误: ' + err.message);
+                btn.disabled = false;
+                btn.textContent = '确认提交';
+            }
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('errorToast');
+            toast.textContent = msg;
+            toast.style.display = 'block';
+            setTimeout(() => { toast.style.display = 'none'; }, 3000);
+        }
+
+        // 轮询状态
+        if (roundId) {
+            const subLabels = {1:'第一次',2:'第二次',3:'第三次',4:'第四次',5:'第五次'};
+            setInterval(async () => {
+                try {
+                    const resp = await fetch(`/api/mobile/round/${roundId}/status`);
+                    const data = await resp.json();
+                    const progress = Math.min(100, Math.round(data.completed_count / data.total_needed * 100));
+                    document.getElementById('progressBar').style.width = progress + '%';
+                    const sl = subLabels[data.sub_round_number] || ('第'+data.sub_round_number+'次');
+                    document.getElementById('progressText').textContent =
+                        `已完成 ${data.completed_count}/${data.total_needed} 人（${sl}/${data.total_sub_rounds || repCount}次配气）`;
+
+                    if (data.status === 'completed') {
+                        document.getElementById('progressText').textContent = '本次配气完成！等待下次配气...';
+                        setTimeout(() => location.reload(), 3000);
+                    }
+                } catch(e) {}
+            }, 3000);
+        }
+    </script>
+
+{% if session.get('role') != 'sniffer' %}{% include 'qr_modal.html' %}{% endif %}
+
+<script>
+(function() {
+    function updateMobileBanner() {
+        fetch('/api/network/status')
+            .then(function(r) { return r.json(); })
+            .then(function(d) {
+                var dot = document.getElementById('bannerDot');
+                var text = document.getElementById('bannerText');
+                if (!dot || !text) return;
+                if (d.mode === 'ap') {
+                    dot.className = 'banner-dot ap';
+                    text.textContent = 'AP · ' + (d.hotspot && d.hotspot.active ? (d.hotspot.ssid || '运行中') : '未启动');
+                } else {
+                    dot.className = 'banner-dot lan';
+                    text.textContent = 'LAN · ' + (d.lan_ip || '--');
+                }
+            })
+            .catch(function() {
+                var dot = document.getElementById('bannerDot');
+                if (dot) dot.className = 'banner-dot';
+            });
+    }
+    document.addEventListener('DOMContentLoaded', function() {
+        updateMobileBanner();
+        setInterval(updateMobileBanner, 30000);
+    });
+})();
+</script>
+</body>
+</html>

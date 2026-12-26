@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<!-- Copyright (c) 2026 qiumaimai - Licensed under the MIT License. See the LICENSE file. -->
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>配气师工作台 - HJ 1262-2022</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <style>
+        .action-btns { display: flex; gap: 6px; flex-wrap: nowrap; align-items: center; }
+
+        .sniffer-grid {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .dash-sniffer-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 8px 18px;
+            border: 1px solid;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            user-select: none;
+            position: relative;
+        }
+        .dash-sniffer-btn input { display: none; }
+        /* 状态颜色（与"新嗅辨资料登记"面板保持一致） */
+        .dash-sniffer-btn.tag-gray { background: #e5e7eb; color: #6b7280; border-color: #d1d5db; }
+        .dash-sniffer-btn.tag-gray:hover { background: #d1d5db; border-color: #9ca3af; }
+        .dash-sniffer-btn.tag-red { background: #fee2e2; color: #991b1b; border-color: #fca5a5; cursor: not-allowed; opacity: 0.7; }
+        .dash-sniffer-btn.tag-yellow { background: #fef9c3; color: #854d0e; border-color: #fde047; }
+        .dash-sniffer-btn.tag-yellow:hover { background: #fef08a; border-color: #eab308; }
+        .dash-sniffer-btn.tag-green { background: #dcfce7; color: #166534; border-color: #86efac; }
+        .dash-sniffer-btn.tag-green:hover { background: #bbf7d0; border-color: #4ade80; }
+        .dash-sniffer-btn.selected { background: #7c3aed !important; color: #fff !important; border-color: #7c3aed !important; font-weight: 600; }
+        /* 图例 */
+        .sniffer-legend {
+            display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 10px;
+            padding: 8px 12px; background: #fff; border-radius: 6px;
+            border: 1px solid var(--gray-200); font-size: 12px;
+        }
+        .sniffer-legend span { display: flex; align-items: center; gap: 4px; }
+
+        /* 主布局：左侧竖版导航 + 右侧内容 */
+        .main-layout {
+            display: flex;
+            gap: 0;
+            min-height: calc(100vh - 200px);
+        }
+        @media (max-width: 1024px) {
+            .main-layout { flex-direction: column; }
+        }
+        .tab-nav {
+            display: flex;
+            flex-direction: column;
+            width: 130px;
+            min-width: 130px;
+            border-right: 2px solid var(--gray-200);
+            padding-top: 8px;
+            background: var(--gray-50);
+            border-radius: var(--radius) 0 0 var(--radius);
+        }
+        @media (max-width: 1024px) {
+            .tab-nav {
+                flex-direction: row;
+                width: 100%;
+                min-width: auto;
+                border-right: none;
+                border-bottom: 2px solid var(--gray-200);
+                overflow-x: auto;
+                padding-top: 0;
+            }
+        }
+        .tab-nav .tab {
+            padding: 10px 12px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--gray-600);
+            border-left: 3px solid transparent;
+            transition: all 0.2s;
+            text-decoration: none;
+            display: block;
+            white-space: nowrap;
+        }
+        @media (max-width: 1024px) {
+            .tab-nav .tab {
+                border-left: none;
+                border-bottom: 3px solid transparent;
+                padding: 8px 12px;
+                font-size: 13px;
+            }
+        }
+        .tab-nav .tab:hover {
+            color: var(--primary);
+            background: var(--primary-light);
+        }
+        .tab-nav .tab.active {
+            color: var(--primary);
+            border-left-color: var(--primary);
+            background: var(--primary-light);
+            font-weight: 600;
+        }
+        @media (max-width: 1024px) {
+            .tab-nav .tab.active {
+                border-left-color: transparent;
+                border-bottom-color: var(--primary);
+            }
+        }
+        .tab-content-wrapper {
+            flex: 1;
+            padding-left: 20px;
+            min-width: 0;
+        }
+        @media (max-width: 1024px) {
+            .tab-content-wrapper { padding-left: 0; }
+        }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+
+        /* 委托单分组样式 */
+        .commission-group {
+            border: 1px solid var(--gray-200);
+            border-radius: var(--radius);
+            margin-bottom: 12px;
+            overflow: hidden;
+        }
+        .commission-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 16px;
+            background: var(--gray-50);
+            cursor: pointer;
+            transition: background 0.2s;
+            user-select: none;
+        }
+        .commission-header:hover { background: var(--primary-light); }
+        .commission-header .arrow {
+            transition: transform 0.2s;
+            display: inline-block;
+            font-size: 12px;
+            margin-right: 8px;
+        }
+        .commission-header.expanded .arrow { transform: rotate(90deg); }
+        .commission-samples { display: none; }
+        .commission-samples.show { display: block; }
+        .commission-samples table { margin: 0; border: none; }
+        .commission-badge {
+            background: var(--primary);
+            color: #fff;
+            padding: 2px 10px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+        .add-sample-btn {
+            font-size: 11px;
+            padding: 3px 10px;
+        }
+
+        /* Toast 提示 */
+        .toast {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--gray-800, #333);
+            color: #fff;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 14px;
+            z-index: 10000;
+            opacity: 0;
+            transition: opacity 0.3s;
+            pointer-events: none;
+            white-space: nowrap;
+            max-width: 90vw;
+            text-align: center;
+        }
+        .toast.show { opacity: 1; }
+        .toast.warning { background: #e6a23c; }
+        .toast.error { background: #f56c6c; }
+
+        .commission-lock-hint {
+            display: none;
+            font-size: 12px;
+            color: var(--primary);
+            margin-top: 4px;
+        }
+
+        .flash-msg {
+            padding: 12px 16px;
+            margin-bottom: 16px;
+            border-radius: var(--radius);
+            font-size: 14px;
+        }
+        .flash-msg.warning { background: #fdf6ec; color: #e6a23c; border: 1px solid #faecd8; }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="navbar-brand">
+            <span>三点比较式臭袋法臭气测定实验软件</span>
+        </div>
+        <span class="network-mode-indicator" id="networkModeIndicator" onclick="openQR()" title="点击管理网络连接">
+            <span class="net-mode-dot lan"></span>
+            <span class="net-mode-text">检测中...</span>
+        </span>
+        <div class="navbar-actions">
+            <span class="user-info">{{ session.display_name }}</span>
+            <span class="role-badge {% if session.role == 'admin' %}admin{% elif session.role == 'verifier' %}verifier{% elif session.role == 'reviewer' %}reviewer{% else %}pc{% endif %}">{% if session.role == 'admin' %}管理员{% elif session.role == 'verifier' %}校核员{% elif session.role == 'reviewer' %}复核员{% else %}配气师{% endif %}</span>
+            <button class="btn btn-outline btn-sm" onclick="openQR()" title="网络连接管理" style="font-size:16px;padding:4px 8px;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1"/></svg></button>
+            <a href="/logout" class="btn btn-outline btn-sm">退出</a>
+        </div>
+    </nav>
+
+    <div class="container">
+        <!-- Flash 消息提示 -->
+        {% with messages = get_flashed_messages() %}
+        {% if messages %}
+        {% for msg in messages %}
+        <div class="flash-msg warning">{{ msg }}</div>
+        {% endfor %}
+        {% endif %}
+        {% endwith %}
+
+        <!-- 标签导航（左侧竖版） -->
+        <div class="main-layout">
+        <div class="tab-nav">
+            <div class="tab active" onclick="switchTab('create')">新建实验</div>
+            <div class="tab" onclick="switchTab('experiments')">实验列表</div>
+            {% if session.get('role') == 'admin' %}
+            <a href="/pc/verification" class="tab">校核</a>
+            <a href="/pc/review" class="tab">复核</a>
+            <a href="/pc/archive" class="tab">数据归档</a>
+            {% endif %}
+            <a href="/pc/certification" class="tab">上岗证管理</a>
+            <a href="/pc/personnel" class="tab">嗅辨资料库</a>
+            <a href="/pc/audit_log" class="tab">操作日志</a>
+        </div>
+        <div class="tab-content-wrapper">
+
+        <!-- Tab: 新建实验（默认显示） -->
+        <div class="tab-content active" id="tab-create">
+            <div class="card">
+                <div class="card-header">新建实验</div>
+                <div class="card-body">
+                    <form method="POST" action="/pc/experiment/create" id="createForm">
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label class="form-label">委托单号 *</label>
+                                <input type="text" class="form-control" name="commission_no" required
+                                       id="commissionNoInput" placeholder="如: WT-2026-01">
+                                <span class="commission-lock-hint" id="commissionLockHint">（委托单号已固定，不可修改）</span>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">样品类型 *</label>
+                                <select class="form-control" name="sample_type" required
+                                        onchange="updateSnifferCount(this.value)">
+                                    <option value="ambient">环境空气 (6名嗅辨员)</option>
+                                    <option value="fugitive">无组织排放 (6名嗅辨员)</option>
+                                    <option value="stationary">固定污染源 (4名嗅辨员)</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">分析日期</label>
+                                <input type="date" class="form-control" name="analysis_date"
+                                       value="{{ today }}" readonly style="background:var(--gray-100);color:var(--gray-600);">
+                                <span style="font-size:11px;color:var(--gray-400);">（自动获取系统日期，不可修改）</span>
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label class="form-label">采样日期</label>
+                                <input type="date" class="form-control" name="sampling_date"
+                                       value="{{ today }}">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">采样方法</label>
+                                <input type="text" class="form-control" name="sampling_method"
+                                       placeholder="如: 真空瓶法">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">备注</label>
+                                <input type="text" class="form-control" name="notes"
+                                       placeholder="可选备注信息">
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label class="form-label">环境温度 (℃)</label>
+                                <input type="number" class="form-control" name="env_temperature"
+                                       value="25" step="0.1">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">环境湿度 (%RH)</label>
+                                <input type="number" class="form-control" name="env_humidity"
+                                       value="50" step="0.1">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">大气压 (kPa)</label>
+                                <input type="number" class="form-control" name="env_pressure"
+                                       value="101.3" step="0.1">
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label class="form-label">初始稀释倍数</label>
+                                <input type="number" class="form-control" name="initial_dilution"
+                                       value="10">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">嗅辨袋体积 (L)</label>
+                                <input type="number" class="form-control" name="bag_volume"
+                                       value="3.0" step="0.1">
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label">分配嗅辨员 (需选 <span id="snifferRequired">6</span> 名)</label>
+                            <!-- 图例 -->
+                            <div class="sniffer-legend" style="align-items:center;">
+                                <span style="font-weight:600;color:#555;">图例：</span>
+                                <span style="display:inline-flex;align-items:center;gap:4px;"><span style="display:inline-block;width:14px;height:14px;border-radius:4px;background:#dcfce7;border:1px solid #86efac;"></span> 已通过今日选取实验，可选取</span>
+                                <span style="display:inline-flex;align-items:center;gap:4px;"><span style="display:inline-block;width:14px;height:14px;border-radius:4px;background:#fef9c3;border:1px solid #fde047;"></span> 未完成今日选取实验</span>
+                                <span style="display:inline-flex;align-items:center;gap:4px;"><span style="display:inline-block;width:14px;height:14px;border-radius:4px;background:#fee2e2;border:1px solid #fca5a5;"></span> 未通过今日选取实验，不可选取</span>
+                                <span style="display:inline-flex;align-items:center;gap:4px;"><span style="display:inline-block;width:14px;height:14px;border-radius:4px;background:#e5e7eb;border:1px solid #d1d5db;"></span> 无有效上岗证</span>
+                            </div>
+                            <div class="sniffer-grid" id="snifferGrid">
+                                {% for s in sniffer_list %}
+                                <span class="dash-sniffer-btn tag-{% if s.status_tag == 'no_cert' %}gray{% elif s.status_tag == 'failed' %}red{% elif s.status_tag == 'not_done' %}yellow{% elif s.status_tag == 'passed' %}green{% else %}yellow{% endif %}"
+                                      data-status="{{ s.status_tag }}" data-exp-id="{{ s.select_exp_id or '' }}"
+                                      data-sid="{{ s.id }}"
+                                      onclick="toggleDashSniffer(this, event)">
+                                    <input type="checkbox" name="sniffers" value="{{ s.id }}"
+                                           {% if s.status_tag == 'failed' or s.status_tag == 'no_cert' %}disabled{% endif %}
+                                           onchange="checkDashSnifferLimit(event)">
+                                    {{ s.name }}
+                                </span>
+                                {% endfor %}
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label">配气师 (需选2名)</label>
+                            <select class="form-control" name="preparer1" id="preparer1Select" required
+                                    style="margin-bottom:8px;">
+                                <option value="">-- 请选择配气师1 --</option>
+                                {% for p in preparer_list %}
+                                <option value="{{ p.id }}" {% if p.id == session.user_id %}selected{% endif %}>
+                                    {{ p.display_name }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                            <select class="form-control" name="preparer2" id="preparer2Select" required>
+                                <option value="">-- 请选择配气师2 --</option>
+                                {% for p in preparer_list %}
+                                <option value="{{ p.id }}">
+                                    {{ p.display_name }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                            <span style="font-size:11px;color:var(--gray-400);">HJ 1262-2022标准要求2名配气师，当前登录人已默认选中</span>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary btn-lg btn-block">
+                            创建实验
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab: 实验列表（按委托单号分组） -->
+        <div class="tab-content" id="tab-experiments">
+            <div class="card">
+                <div class="card-header">
+                    <span>实验列表</span>
+                    <div style="display:flex; gap:8px;">
+                        <button class="btn btn-primary btn-sm" onclick="newIndependentExperiment()">+ 新建实验</button>
+                    </div>
+                </div>
+                <div class="card-body" style="padding:0;">
+                    <div class="table-container" style="padding:16px;">
+                    {% if commission_groups or ungrouped_experiments %}
+                        {% for group in commission_groups %}
+                        <div class="commission-group">
+                            <div class="commission-header" onclick="toggleCommission(this)">
+                                <div>
+                                    <span class="arrow"></span>
+                                    <span class="commission-badge">委托单号：{{ group.commission_no }}</span>
+                                    <span style="margin-left:12px; font-size:13px; color:var(--gray-500);">
+                                        {{ group.experiments|length }} 个样品
+                                    </span>
+                                </div>
+                                <div style="display:flex; gap:6px; align-items:center;">
+                                    <button class="btn btn-success btn-sm comm-batch-btn" style="display:none;"
+                                            onclick="event.stopPropagation(); batchSubmitGroup(this.closest('.commission-group'))"> 一键提交</button>
+                                    <button class="btn btn-outline btn-sm add-sample-btn"
+                                            onclick="event.stopPropagation(); addSampleToCommission('{{ group.commission_no }}')">+ 添加样品</button>
+                                </div>
+                            </div>
+                            <div class="commission-samples">
+                                <table class="experiment-table">
+                                    <thead>
+                                        <tr>
+                                            <th class="exp-col-sample">样品编号</th>
+                                            <th class="exp-col-type">类型</th>
+                                            <th class="exp-col-date">采样日期</th>
+                                            <th class="exp-col-status">状态</th>
+                                            <th class="exp-col-round">轮次</th>
+                                            <th class="exp-col-conc">样品浓度</th>
+                                            <th class="exp-col-created">创建时间</th>
+                                            <th class="exp-col-actions">操作</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for exp in group.experiments %}
+                                        <tr>
+                                            <td class="exp-col-sample"><strong>{{ exp.sample_code or '(未填写)' }}</strong></td>
+                                            <td class="exp-col-type"><span class="badge badge-{{ exp.sample_type }}">{{
+                                                {'ambient':'环境空气','fugitive':'无组织排放','stationary':'固定污染源'}.get(exp.sample_type, exp.sample_type) }}</span></td>
+                                            <td class="exp-col-date">{{ exp.sampling_date or '-' }}</td>
+                                            <td class="exp-col-status"><span class="badge badge-{{ exp.status }}">{{
+                                                {'draft':'草稿','pairing':'配气中','sniffing':'嗅辨中','completed':'已完成'}.get(exp.status, exp.status) }}</span></td>
+                                            <td class="exp-col-round">{{ exp_round_display.get(exp.id, '-') }}</td>
+                                            <td class="exp-col-conc"><strong>{{ exp_concentration.get(exp.id, '-') }}</strong></td>
+                                            <td class="exp-col-created text-muted">{{ exp.created_at.strftime('%m-%d %H:%M') if exp.created_at else '' }}</td>
+                                            <td class="exp-col-actions">
+                                                <div class="action-btns">
+                                                    <a href="/pc/experiment/{{ exp.id }}" class="btn btn-outline btn-sm">查看实验</a>
+                                                    <a href="/api/experiment/{{ exp.id }}/export/pdf" class="btn btn-outline btn-sm" target="_blank">在线查看PDF</a>
+                                                    {% set wf = workflows.get(exp.id) %}
+                                                    {% if exp.status == 'completed' and (not wf or wf.workflow_status == 'completed') %}
+                                                    <button class="btn btn-primary btn-sm submit-btn" onclick="submitForVerification({{ exp.id }}, this)">提交</button>
+                                                    {% elif wf and wf.workflow_status == 'submitted' %}
+                                                    <span class="badge" style="background:#DFF6DD;color:#10893E;">已提交</span>
+                                                    {% elif wf and wf.workflow_status == 'verified' %}
+                                                    <span class="badge" style="background:#e1f5fe;color:#0277bd;">已校核</span>
+                                                    {% elif wf and wf.workflow_status in ('reviewed', 'archived') %}
+                                                    <span class="badge" style="background:#f3e5f5;color:#7b1fa2;">已归档</span>
+                                                    {% endif %}
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                        {% endfor %}
+
+                        <!-- 无委托单号的独立实验 -->
+                        {% if ungrouped_experiments %}
+                        <div class="commission-group">
+                            <div class="commission-header" onclick="toggleCommission(this)">
+                                <div>
+                                    <span class="arrow"></span>
+                                    <span style="font-size:14px; color:var(--gray-500);">（无委托单号）</span>
+                                    <span style="margin-left:12px; font-size:13px; color:var(--gray-500);">
+                                        {{ ungrouped_experiments|length }} 个样品
+                                    </span>
+                                </div>
+                                <div style="display:flex; gap:6px; align-items:center;">
+                                    <button class="btn btn-success btn-sm comm-batch-btn" style="display:none;"
+                                            onclick="event.stopPropagation(); batchSubmitGroup(this.closest('.commission-group'))"> 一键提交</button>
+                                </div>
+                            </div>
+                            <div class="commission-samples">
+                                <table class="experiment-table">
+                                    <thead>
+                                        <tr>
+                                            <th class="exp-col-sample">样品编号</th>
+                                            <th class="exp-col-type">类型</th>
+                                            <th class="exp-col-date">采样日期</th>
+                                            <th class="exp-col-status">状态</th>
+                                            <th class="exp-col-round">轮次</th>
+                                            <th class="exp-col-conc">样品浓度</th>
+                                            <th class="exp-col-created">创建时间</th>
+                                            <th class="exp-col-actions">操作</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for exp in ungrouped_experiments %}
+                                        <tr>
+                                            <td class="exp-col-sample"><strong>{{ exp.sample_code or '(未填写)' }}</strong></td>
+                                            <td class="exp-col-type"><span class="badge badge-{{ exp.sample_type }}">{{
+                                                {'ambient':'环境空气','fugitive':'无组织排放','stationary':'固定污染源'}.get(exp.sample_type, exp.sample_type) }}</span></td>
+                                            <td class="exp-col-date">{{ exp.sampling_date or '-' }}</td>
+                                            <td class="exp-col-status"><span class="badge badge-{{ exp.status }}">{{
+                                                {'draft':'草稿','pairing':'配气中','sniffing':'嗅辨中','completed':'已完成'}.get(exp.status, exp.status) }}</span></td>
+                                            <td class="exp-col-round">{{ exp_round_display.get(exp.id, '-') }}</td>
+                                            <td class="exp-col-conc"><strong>{{ exp_concentration.get(exp.id, '-') }}</strong></td>
+                                            <td class="exp-col-created text-muted">{{ exp.created_at.strftime('%m-%d %H:%M') if exp.created_at else '' }}</td>
+                                            <td class="exp-col-actions">
+                                                <div class="action-btns">
+                                                    <a href="/pc/experiment/{{ exp.id }}" class="btn btn-outline btn-sm">查看实验</a>
+                                                    <a href="/api/experiment/{{ exp.id }}/export/pdf" class="btn btn-outline btn-sm" target="_blank">在线查看PDF</a>
+                                                    {% set wf = workflows.get(exp.id) %}
+                                                    {% if exp.status == 'completed' and (not wf or wf.workflow_status == 'completed') %}
+                                                    <button class="btn btn-primary btn-sm submit-btn" onclick="submitForVerification({{ exp.id }}, this)">提交</button>
+                                                    {% elif wf and wf.workflow_status == 'submitted' %}
+                                                    <span class="badge" style="background:#DFF6DD;color:#10893E;">已提交</span>
+                                                    {% elif wf and wf.workflow_status == 'verified' %}
+                                                    <span class="badge" style="background:#e1f5fe;color:#0277bd;">已校核</span>
+                                                    {% elif wf and wf.workflow_status in ('reviewed', 'archived') %}
+                                                    <span class="badge" style="background:#f3e5f5;color:#7b1fa2;">已归档</span>
+                                                    {% endif %}
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                        {% endif %}
+                    {% else %}
+                        <div style="text-align:center; padding:40px; color:var(--gray-500);">暂无实验，请新建</div>
+                    {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        </div><!-- tab-content-wrapper close -->
+        </div><!-- main-layout close -->
+
+    </div>
+
+    <!-- Toast 提示 -->
+    <div id="toast" class="toast"></div>
+
+    <script>
+        // ==================== Toast 提示 ====================
+        let toastTimer = null;
+        function showToast(msg, type) {
+            type = type || '';
+            const t = document.getElementById('toast');
+            t.textContent = msg;
+            t.className = 'toast ' + type + ' show';
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(function() {
+                t.classList.remove('show');
+            }, 2500);
+        }
+
+        // ==================== 确认对话框（统一弹窗风格） ====================
+        function showConfirm(message, title) {
+            return new Promise(function(resolve) {
+                var overlay = document.createElement('div');
+                overlay.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.5);z-index:10001;display:flex;justify-content:center;align-items:center;';
+                overlay.innerHTML =
+                    '<div style="background:white;border-radius:12px;max-width:420px;width:90%;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,0.3);text-align:center;">' +
+                        '<div style="font-size:16px;font-weight:700;margin-bottom:12px;color:var(--gray-800);">' + (title || '确认') + '</div>' +
+                        '<div style="font-size:14px;color:var(--gray-600);margin-bottom:20px;line-height:1.6;">' + message + '</div>' +
+                        '<div style="display:flex;gap:12px;justify-content:center;width:100%;">' +
+                            '<button id="confirm-cancel-btn" class="btn btn-outline" style="min-width:80px;flex:1;justify-content:center;">取消</button>' +
+                            '<button id="confirm-ok-btn" class="btn btn-primary" style="min-width:80px;flex:1;justify-content:center;">继续</button>' +
+                        '</div>' +
+                    '</div>';
+                document.body.appendChild(overlay);
+
+                overlay.querySelector('#confirm-ok-btn').onclick = function() {
+                    document.body.removeChild(overlay);
+                    resolve(true);
+                };
+                overlay.querySelector('#confirm-cancel-btn').onclick = function() {
+                    document.body.removeChild(overlay);
+                    resolve(false);
+                };
+                overlay.onclick = function(e) {
+                    if (e.target === overlay) {
+                        document.body.removeChild(overlay);
+                        resolve(false);
+                    }
+                };
+            });
+        }
+
+        // ==================== 标签切换 ====================
+        function switchTab(name, saveHash) {
+            // 保存到 location.hash，以便刷新后恢复
+            if (saveHash !== false) {
+                location.hash = 'tab-' + name;
+            }
+
+            document.querySelectorAll('.tab').forEach(function(el) { el.classList.remove('active'); });
+            document.querySelectorAll('.tab-content').forEach(function(el) { el.classList.remove('active'); });
+            // 找到对应的tab按钮
+            var tabs = document.querySelectorAll('.tab');
+            for (var i = 0; i < tabs.length; i++) {
+                if (tabs[i].getAttribute('onclick') && tabs[i].getAttribute('onclick').indexOf("'" + name + "'") !== -1) {
+                    tabs[i].classList.add('active');
+                    break;
+                }
+            }
+            document.getElementById('tab-' + name).classList.add('active');
+        }
+
+        // ==================== 委托单展开/折叠 ====================
+        function toggleCommission(header) {
+            header.classList.toggle('expanded');
+            var samples = header.nextElementSibling;
+            samples.classList.toggle('show');
+        }
+
+        // ==================== 锁定/解锁委托单号 ====================
+        function lockCommissionInput() {
+            var input = document.getElementById('commissionNoInput');
+            input.readOnly = true;
+            input.style.background = 'var(--gray-100)';
+            input.style.color = 'var(--gray-600)';
+            document.getElementById('commissionLockHint').style.display = 'block';
+        }
+
+        function unlockCommissionInput() {
+            var input = document.getElementById('commissionNoInput');
+            input.readOnly = false;
+            input.style.background = '';
+            input.style.color = '';
+            input.value = '';
+            document.getElementById('commissionLockHint').style.display = 'none';
+            // 清除嗅辨员选择
+            document.querySelectorAll('.sniffer-check input').forEach(function(cb) {
+                cb.checked = false;
+                cb.closest('.sniffer-check').classList.remove('selected');
+            });
+        }
+
+        // ==================== 从委托单添加样品（锁定委托单号） ====================
+        function addSampleToCommission(commissionNo) {
+            switchTab('create');
+            var input = document.getElementById('commissionNoInput');
+            input.value = commissionNo;
+            lockCommissionInput();
+        }
+
+        // ==================== 独立新建实验（委托单号可编辑） ====================
+        function newIndependentExperiment() {
+            unlockCommissionInput();
+            switchTab('create');
+        }
+
+        // ==================== 嗅辨员选择（徽章按钮风格） ====================
+        function updateSnifferCount(type) {
+            var count = (type === 'ambient' || type === 'fugitive') ? 6 : 4;
+            document.getElementById('snifferRequired').textContent = count;
+            checkDashSnifferLimit();
+        }
+
+        // 颜色状态嗅辨员点击处理
+        async function toggleDashSniffer(btn, e) {
+            e.preventDefault();
+            var status = btn.getAttribute('data-status');
+            var name = btn.textContent.trim();
+            // 灰色 - 无上岗证：询问是否跳转到上岗证管理
+            if (status === 'no_cert') {
+                var confirmed = await showConfirm(
+                    '嗅辨员 "' + name + '" 无有效上岗证，是否跳转到上岗证管理界面？',
+                    '无有效上岗证'
+                );
+                if (confirmed) {
+                    window.location.href = '/pc/certification';
+                }
+                return;
+            }
+            // 红色 - 未通过今日选取实验：不可选取
+            if (status === 'failed') {
+                await showConfirm(
+                    '嗅辨员 "' + name + '" 今日选取实验未通过，不可选取',
+                    '不可选取'
+                );
+                return;
+            }
+            // 黄色 - 未完成今日选取实验：询问是否跳转
+            if (status === 'not_done') {
+                var expId = btn.getAttribute('data-exp-id');
+                var confirmed = await showConfirm(
+                    '嗅辨员 "' + name + '" 未完成今日选取实验，是否跳转到选取实验界面？',
+                    '未完成选取实验'
+                );
+                if (confirmed) {
+                    if (expId) {
+                        window.location.href = '/threshold/sniff/' + expId + '?type=select';
+                    } else {
+                        window.location.href = '/pc/certification';
+                    }
+                }
+                return;
+            }
+            // 绿色 - 已通过：正常选取/取消
+            if (status === 'passed') {
+                var cb = btn.querySelector('input');
+                cb.checked = !cb.checked;
+                if (cb.checked) { btn.classList.add('selected'); }
+                else { btn.classList.remove('selected'); }
+                if (!checkDashSnifferLimit()) { /* handled */ }
+            }
+        }
+
+        function checkDashSnifferLimit(e) {
+            var checked = document.querySelectorAll('.dash-sniffer-btn input:checked').length;
+            var required = parseInt(document.getElementById('snifferRequired').textContent);
+            if (checked > required) {
+                var allChecked = document.querySelectorAll('.dash-sniffer-btn input:checked');
+                var lastOne = allChecked[allChecked.length - 1];
+                lastOne.checked = false;
+                lastOne.closest('.dash-sniffer-btn').classList.remove('selected');
+                showToast('已选 ' + required + ' 名（根据样品类型确定），不可超出', 'warning');
+                return false;
+            }
+            return true;
+        }
+
+        // 初始化嗅辨员勾选监听
+        document.querySelectorAll('.dash-sniffer-btn input').forEach(function(cb) {
+            if (cb.checked) cb.closest('.dash-sniffer-btn').classList.add('selected');
+            cb.addEventListener('change', function() {
+                if (this.checked) {
+                    this.closest('.dash-sniffer-btn').classList.add('selected');
+                } else {
+                    this.closest('.dash-sniffer-btn').classList.remove('selected');
+                }
+                checkDashSnifferLimit();
+            });
+        });
+
+        // ==================== 表单提交验证 ====================
+        document.getElementById('createForm').addEventListener('submit', function(e) {
+            var checkedCount = document.querySelectorAll('.dash-sniffer-btn input:checked').length;
+            var required = parseInt(document.getElementById('snifferRequired').textContent);
+            if (checkedCount < required) {
+                e.preventDefault();
+                showToast('嗅辨员数量不够，需选择 ' + required + ' 名，当前已选 ' + checkedCount + ' 名', 'error');
+                return false;
+            }
+            // 配气师必须2名
+            var p1 = document.getElementById('preparer1Select').value;
+            var p2 = document.getElementById('preparer2Select').value;
+            if (!p1 || !p2) {
+                e.preventDefault();
+                showToast('根据HJ 1262-2022标准，必须选择2名配气师', 'error');
+                return false;
+            }
+            if (p1 === p2) {
+                e.preventDefault();
+                showToast('配气师1和配气师2不能为同一人', 'error');
+                return false;
+            }
+        });
+
+        // ==================== 重写标签切换（保留展开状态 + 更新按钮） ====================
+        var _originalSwitchTab = switchTab;
+        switchTab = function(name) {
+            _originalSwitchTab(name);
+            if (name === 'experiments') {
+                setTimeout(updateCommBatchBtns, 100);
+            }
+        };
+
+        // ==================== URL参数预填委托单号 / Hash恢复面板状态 ====================
+        (function() {
+            var params = new URLSearchParams(window.location.search);
+            var cno = params.get('commission_no');
+            var tab = params.get('tab');
+
+            // 优先从 hash 恢复上次的面板状态（刷新时保留）
+            var hash = location.hash.replace('#', '');
+            if (hash.startsWith('tab-')) {
+                var hashTab = hash.replace('tab-', '');
+                if (hashTab === 'create' || hashTab === 'experiments') {
+                    if (hashTab === 'experiments') {
+                        switchTab('experiments', false);
+                    } else {
+                        switchTab(hashTab, false);
+                    }
+                    updateCommBatchBtns();
+                    return;
+                }
+            }
+
+            // 无 hash 时，使用 URL query 参数
+            if (cno && tab === 'experiments') {
+                // 返回实验列表并展开对应委托单
+                switchTab('experiments', false);
+                setTimeout(function() {
+                    var groups = document.querySelectorAll('.commission-group');
+                    groups.forEach(function(g) {
+                        var badge = g.querySelector('.commission-badge');
+                        if (badge && badge.textContent.indexOf(cno) !== -1) {
+                            var header = g.querySelector('.commission-header');
+                            if (header) {
+                                header.classList.add('expanded');
+                                var samples = header.nextElementSibling;
+                                if (samples) samples.classList.add('show');
+                            }
+                        }
+                    });
+                    updateCommBatchBtns();
+                }, 200);
+            } else if (cno) {
+                document.getElementById('commissionNoInput').value = cno;
+                lockCommissionInput();
+                switchTab('create');
+            } else if (tab === 'experiments') {
+                switchTab('experiments');
+            } else if (tab === 'create') {
+                switchTab('create');
+            }
+            // 初始检测各委托单的一键提交按钮
+            updateCommBatchBtns();
+        })();
+
+        // ==================== 提交到校核 ====================
+        async function submitForVerification(expId, btn) {
+            if (!confirm('确认将该实验提交到校核流程？')) return;
+            var origText = btn ? btn.textContent : '提交';
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = '提交中...';
+            }
+
+            try {
+                const r = await fetch('/api/experiment/submit_for_verification', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({experiment_id: expId})
+                });
+                const d = await r.json();
+                if (d.success) {
+                    showToast(d.message, 'success');
+                    // 只替换提交按钮本身，保留"查看实验""在线查看PDF"等按钮
+                    if (btn) {
+                        btn.outerHTML = '<span class="badge" style="background:#DFF6DD;color:#10893E;">已提交</span>';
+                    }
+                    // 更新当前委托单的一键提交按钮
+                    updateCommBatchBtns();
+                } else {
+                    showToast(d.message || '操作失败', 'error');
+                    if (btn) { btn.disabled = false; btn.textContent = origText; }
+                }
+            } catch(e) {
+                showToast('操作失败: ' + e.message, 'error');
+                if (btn) { btn.disabled = false; btn.textContent = origText; }
+            }
+        }
+
+        // ==================== 按委托单一键提交 ====================
+        async function batchSubmitGroup(commGroupEl) {
+            var samplesDiv = commGroupEl.querySelector('.commission-samples');
+            var allBtns = samplesDiv.querySelectorAll('button[onclick*="submitForVerification"]');
+            if (allBtns.length === 0) {
+                showToast('此委托单下没有可提交的实验', 'warning');
+                return;
+            }
+            // 获取委托单号
+            var headerDiv = commGroupEl.querySelector('.commission-header > div:first-child');
+            var label = headerDiv ? headerDiv.textContent.trim().substring(0, 30) : '当前委托单';
+            if (!confirm('确认一键提交 "' + label + '" 下 ' + allBtns.length + ' 个已完成实验到校核流程？')) return;
+
+            var expIds = [];
+            allBtns.forEach(function(btn) {
+                var match = btn.getAttribute('onclick').match(/submitForVerification\((\d+)/);
+                if (match) expIds.push(parseInt(match[1]));
+            });
+
+            var batchBtn = commGroupEl.querySelector('.comm-batch-btn');
+            if (batchBtn) { batchBtn.disabled = true; batchBtn.textContent = '提交中...'; }
+
+            try {
+                const r = await fetch('/api/experiment/batch_submit_for_verification', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({experiment_ids: expIds})
+                });
+                const d = await r.json();
+                if (d.success) {
+                    showToast(d.message, 'success');
+                    // 只替换提交按钮本身，保留"查看实验""在线查看PDF"
+                    allBtns.forEach(function(btn) {
+                        btn.outerHTML = '<span class="badge" style="background:#DFF6DD;color:#10893E;">已提交</span>';
+                    });
+                    updateCommBatchBtns();
+                } else {
+                    showToast(d.message || '操作失败', 'error');
+                    if (batchBtn) { batchBtn.disabled = false; batchBtn.textContent = ' 一键提交'; }
+                }
+            } catch(e) {
+                showToast('操作失败: ' + e.message, 'error');
+                if (batchBtn) { batchBtn.disabled = false; batchBtn.textContent = ' 一键提交'; }
+            }
+        }
+
+        // ==================== 更新所有委托单的一键提交按钮可见性 ====================
+        function updateCommBatchBtns() {
+            document.querySelectorAll('.commission-group').forEach(function(group) {
+                var btn = group.querySelector('.comm-batch-btn');
+                if (!btn) return;
+                var submitBtns = group.querySelectorAll('.commission-samples button[onclick*="submitForVerification"]');
+                btn.style.display = submitBtns.length > 0 ? '' : 'none';
+            });
+        }
+
+    </script>
+{% include 'network_panel.html' %}
+{% include 'qr_modal.html' %}
+</body>
+</html>

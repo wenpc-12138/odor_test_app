@@ -1,0 +1,45 @@
+<!-- Copyright (c) 2026 qiumaimai - Licensed under the MIT License. See the LICENSE file. -->
+<!-- 网络模式导航栏指示器 - 嵌入到 PC 页面导航栏中使用 -->
+<script>
+// ===== 导航栏网络模式指示器（自动更新） =====
+(function() {
+    var indicatorEl = null;
+    var dotEl = null;
+    var textEl = null;
+
+    function ensureIndicator() {
+        if (indicatorEl && indicatorEl.parentNode) return;
+        indicatorEl = document.getElementById('networkModeIndicator');
+        if (!indicatorEl) return;
+        dotEl = indicatorEl.querySelector('.net-mode-dot');
+        textEl = indicatorEl.querySelector('.net-mode-text');
+    }
+
+    window.updateNetIndicator = function() {
+        ensureIndicator();
+        fetch('/api/network/status')
+            .then(function(r) { return r.json(); })
+            .then(function(d) {
+                if (!dotEl || !textEl) return;
+                if (d.mode === 'ap') {
+                    dotEl.className = 'net-mode-dot ap';
+                    textEl.textContent = 'AP模式 · ' + (d.hotspot && d.hotspot.active ? (d.hotspot.ssid||'热点') : '未启动');
+                } else {
+                    dotEl.className = 'net-mode-dot lan';
+                    textEl.textContent = 'LAN模式 · ' + (d.lan_ip || '--');
+                }
+            })
+            .catch(function() {
+                if (dotEl) dotEl.className = 'net-mode-dot off';
+                if (textEl) textEl.textContent = '网络异常';
+            });
+    };
+
+    // 初始化
+    document.addEventListener('DOMContentLoaded', function() {
+        ensureIndicator();
+        updateNetIndicator();
+        setInterval(updateNetIndicator, 30000);
+    });
+})();
+</script>

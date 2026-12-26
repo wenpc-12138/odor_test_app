@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<!-- Copyright (c) 2026 qiumaimai - Licensed under the MIT License. See the LICENSE file. -->
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>操作日志 - HJ 1262-2022</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <style>
+        .log-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        .log-table th, .log-table td { padding: 10px 12px; border-bottom: 1px solid #f0f0f0; text-align: left; }
+        .log-table th { background: #fafafa; font-weight: 600; color: #555; white-space: nowrap; position: sticky; top: 0; z-index: 1; }
+        .log-table tr:hover { background: #f8f9ff; }
+        .log-table td { color: #333; vertical-align: top; }
+        .action-tag {
+            display: inline-block; padding: 2px 8px; border-radius: 3px; font-size: 12px;
+            white-space: nowrap; font-weight: 500;
+        }
+        .action-login { background: #e6f7ff; color: #1890ff; }
+        .action-logout { background: #fff7e6; color: #fa8c16; }
+        .action-create { background: #f6ffed; color: #52c41a; }
+        .action-delete { background: #fff1f0; color: #f5222d; }
+        .action-verify { background: #e6fffb; color: #13c2c2; }
+        .action-review { background: #f9f0ff; color: #722ed1; }
+        .action-archive { background: #fff0f6; color: #eb2f96; }
+        .action-submit { background: #e6f4ff; color: #2f54eb; }
+        .action-reset { background: #fffbe6; color: #d48806; }
+        .action-settings { background: #f5f5f5; color: #595959; }
+        .action-user { background: #fff2e8; color: #d46b08; }
+        .action-other { background: #f0f0f0; color: #8c8c8c; }
+
+        .filter-bar {
+            display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+            margin-bottom: 16px; padding: 12px; background: #fafafa; border-radius: 6px;
+        }
+        .filter-bar select, .filter-bar input {
+            padding: 6px 10px; border: 1px solid #d9d9d9; border-radius: 4px; font-size: 13px;
+        }
+        .filter-bar input[type="date"] { width: 130px; }
+        .filter-bar button {
+            padding: 6px 16px; background: var(--primary); color: #fff;
+            border: none; border-radius: 4px; cursor: pointer; font-size: 13px;
+        }
+        .filter-bar button:hover { opacity: 0.9; }
+
+        .pagination {
+            display: flex; justify-content: center; align-items: center; gap: 8px;
+            margin-top: 16px; font-size: 13px;
+        }
+        .pagination button {
+            padding: 5px 12px; border: 1px solid #d9d9d9; background: #fff;
+            border-radius: 4px; cursor: pointer;
+        }
+        .pagination button:disabled { color: #ccc; cursor: not-allowed; }
+        .pagination button.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+        .pagination span { color: #666; }
+
+        .main-layout { display:flex; gap:0; min-height:calc(100vh - 200px); }
+        @media(max-width:1024px){ .main-layout{flex-direction:column;} }
+        .tab-nav { display:flex; flex-direction:column; width:130px; min-width:130px; border-right:2px solid var(--gray-200); padding-top:8px; background:var(--gray-50); border-radius:var(--radius) 0 0 var(--radius); }
+        @media(max-width:1024px){ .tab-nav{flex-direction:row;width:100%;min-width:auto;border-right:none;border-bottom:2px solid var(--gray-200);overflow-x:auto;padding-top:0;} }
+        .tab-nav .tab { padding:10px 12px; cursor:pointer; font-size:13px; font-weight:500; color:var(--gray-600); border-left:3px solid transparent; transition:all 0.2s; text-decoration:none; display:block; white-space:nowrap; }
+        @media(max-width:1024px){ .tab-nav .tab{border-left:none;border-bottom:3px solid transparent;padding:8px 12px;font-size:13px;} }
+        .tab-nav .tab:hover { color:var(--primary); background:var(--primary-light); }
+        .tab-nav .tab.active { color:var(--primary); border-left-color:var(--primary); background:var(--primary-light); font-weight:600; }
+        @media(max-width:1024px){ .tab-nav .tab.active{border-left-color:transparent;border-bottom-color:var(--primary);} }
+        .page-content { flex:1; padding-left:20px; min-width:0; }
+        @media(max-width:1024px){ .page-content{padding-left:0;} }
+        .table-wrapper { max-height: 65vh; overflow-y: auto; border: 1px solid #f0f0f0; border-radius: 6px; }
+        .ip-info { font-size: 11px; color: #999; }
+    </style>
+</head>
+<body>
+<nav class="navbar">
+    <div class="navbar-brand"><span>三点比较式臭袋法臭气测定实验软件</span></div>
+    <span class="network-mode-indicator" id="networkModeIndicator" onclick="openQR()" title="点击管理网络连接">
+        <span class="net-mode-dot lan"></span>
+        <span class="net-mode-text">检测中...</span>
+    </span>
+    <div class="navbar-actions">
+        <span class="user-info">{{ session.display_name }}</span>
+        {% if is_admin %}<span class="role-badge admin">管理员</span>{% elif user_role == 'verifier' %}<span class="role-badge verifier">校核员</span>{% elif user_role == 'reviewer' %}<span class="role-badge reviewer">复核员</span>{% else %}<span class="role-badge pc">配气师</span>{% endif %}
+        <button class="btn btn-outline btn-sm" onclick="openQR()" title="网络连接管理" style="font-size:16px;padding:4px 8px;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1"/></svg></button>
+        <a href="/logout" class="btn btn-outline btn-sm">退出</a>
+    </div>
+</nav>
+
+    <div class="container">
+        <div class="main-layout">
+        <div class="tab-nav">
+            {% if is_admin %}
+            <a href="/admin/dashboard?tab=create" class="tab">新建实验</a>
+            <a href="/admin/dashboard?tab=experiments" class="tab">实验列表</a>
+            <a href="/admin/verification" class="tab">校核</a>
+            <a href="/admin/review" class="tab">复核</a>
+            <a href="/admin/archive" class="tab">数据归档</a>
+            <a href="/admin/personnel" class="tab">嗅辨资料库</a>
+            <a href="/admin/certification" class="tab">上岗证管理</a>
+            <a href="/admin/dashboard?tab=users" class="tab">账户管理</a>
+            <a href="/admin/control_number" class="tab">文件受控号</a>
+            <a href="/admin/audit_log" class="tab active">操作日志</a>
+            {% elif user_role == 'verifier' %}
+            <a href="/pc/verification" class="tab">校核</a>
+            <a href="/pc/audit_log" class="tab active">操作日志</a>
+            {% elif user_role == 'reviewer' %}
+            <a href="/pc/review" class="tab">复核</a>
+            <a href="/pc/audit_log" class="tab active">操作日志</a>
+            {% else %}
+            <!-- pc_operator -->
+            <a href="/pc/dashboard?tab=create" class="tab">新建实验</a>
+            <a href="/pc/dashboard?tab=experiments" class="tab">实验列表</a>
+            <a href="/pc/verification" class="tab">校核</a>
+            <a href="/pc/review" class="tab">复核</a>
+            <a href="/pc/archive" class="tab">数据归档</a>
+            <a href="/pc/certification" class="tab">上岗证管理</a>
+            <a href="/pc/personnel" class="tab">嗅辨资料库</a>
+            <a href="/pc/audit_log" class="tab active">操作日志</a>
+            {% endif %}
+        </div>
+        <div class="page-content">
+
+        <h3>操作日志</h3>
+        <p style="color:#888;font-size:13px;margin-bottom:12px;">记录所有人员在系统中的操作行为，包括操作时间、IP地址、端口等信息</p>
+
+        <div class="filter-bar">
+            <select id="actionFilter" onchange="loadLogs()">
+                <option value="">全部操作类型</option>
+            </select>
+            <input type="text" id="usernameFilter" placeholder="用户名筛选" onkeyup="debounceSearch()">
+            <input type="date" id="dateFrom" onchange="loadLogs()" title="开始日期">
+            <span style="color:#999;">至</span>
+            <input type="date" id="dateTo" onchange="loadLogs()" title="结束日期">
+            <button onclick="loadLogs()">查询</button>
+            <span id="totalInfo" style="margin-left:auto;color:#888;font-size:13px;"></span>
+        </div>
+
+        <div class="table-wrapper">
+            <table class="log-table">
+                <thead>
+                    <tr>
+                        <th>时间</th>
+                        <th>操作用户</th>
+                        <th>角色</th>
+                        <th>操作类型</th>
+                        <th>操作对象</th>
+                        <th>详情</th>
+                        <th>IP地址:端口</th>
+                    </tr>
+                </thead>
+                <tbody id="logBody">
+                    <tr><td colspan="7" style="text-align:center;padding:30px;color:#999;">加载中...</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="pagination" id="pagination"></div>
+
+        </div><!-- page-content -->
+        </div><!-- main-layout -->
+    </div>
+
+    <script>
+        var currentPage = 1;
+        var perPage = 50;
+        var searchTimer = null;
+
+        function getActionClass(action) {
+            if (!action) return 'action-other';
+            if (action.indexOf('登录') >= 0) return 'action-login';
+            if (action.indexOf('退出') >= 0) return 'action-logout';
+            if (action.indexOf('创建') >= 0) return 'action-create';
+            if (action.indexOf('删除') >= 0) return 'action-delete';
+            if (action.indexOf('校核') >= 0) return 'action-verify';
+            if (action.indexOf('复核') >= 0) return 'action-review';
+            if (action.indexOf('归档') >= 0) return 'action-archive';
+            if (action.indexOf('提交') >= 0 || action.indexOf('嗅辨') >= 0) return 'action-submit';
+            if (action.indexOf('重置') >= 0) return 'action-reset';
+            if (action.indexOf('受控号') >= 0 || action.indexOf('设置') >= 0) return 'action-settings';
+            if (action.indexOf('用户') >= 0 || action.indexOf('启用') >= 0 || action.indexOf('禁用') >= 0) return 'action-user';
+            return 'action-other';
+        }
+
+        function loadActions() {
+            fetch('{{ api_url|replace("/list", "/actions") }}')
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    var sel = document.getElementById('actionFilter');
+                    data.actions.forEach(function(a) {
+                        var opt = document.createElement('option');
+                        opt.value = a;
+                        opt.textContent = a;
+                        sel.appendChild(opt);
+                    });
+                })
+                .catch(function() {});
+        }
+
+        function loadLogs(page) {
+            if (page) currentPage = page;
+            var params = new URLSearchParams();
+            params.set('page', currentPage);
+            params.set('per_page', perPage);
+            var action = document.getElementById('actionFilter').value;
+            var username = document.getElementById('usernameFilter').value.trim();
+            var dateFrom = document.getElementById('dateFrom').value;
+            var dateTo = document.getElementById('dateTo').value;
+            if (action) params.set('action', action);
+            if (username) params.set('username', username);
+            if (dateFrom) params.set('date_from', dateFrom);
+            if (dateTo) params.set('date_to', dateTo);
+
+            fetch('{{ api_url }}?' + params.toString())
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    document.getElementById('totalInfo').textContent = '共 ' + data.total + ' 条记录';
+                    var tbody = document.getElementById('logBody');
+                    if (data.logs.length === 0) {
+                        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:30px;color:#999;">暂无操作记录</td></tr>';
+                    } else {
+                        tbody.innerHTML = data.logs.map(function(log) {
+                            var cls = getActionClass(log.action);
+                            return '<tr>' +
+                                '<td style="white-space:nowrap;">' + (log.created_at || '') + '</td>' +
+                                '<td>' + (log.display_name || log.username || '') + '</td>' +
+                                '<td>' + (log.role || '') + '</td>' +
+                                '<td><span class="action-tag ' + cls + '">' + (log.action || '') + '</span></td>' +
+                                '<td>' + (log.target || '') + '</td>' +
+                                '<td style="max-width:250px;word-break:break-all;">' + (log.detail || '') + '</td>' +
+                                '<td><span class="ip-info">' + (log.ip_address || '') + (log.client_port ? ':' + log.client_port : '') + '</span></td>' +
+                                '</tr>';
+                        }).join('');
+                    }
+                    renderPagination(data);
+                })
+                .catch(function() {
+                    document.getElementById('logBody').innerHTML = '<tr><td colspan="7" style="text-align:center;padding:30px;color:#f5222d;">加载失败，请重试</td></tr>';
+                });
+        }
+
+        function renderPagination(data) {
+            var html = '';
+            html += '<button ' + (data.page <= 1 ? 'disabled' : '') + ' onclick="loadLogs(' + (data.page - 1) + ')">上一页</button>';
+            html += '<span>第 ' + data.page + ' / ' + data.pages + ' 页</span>';
+            html += '<button ' + (data.page >= data.pages ? 'disabled' : '') + ' onclick="loadLogs(' + (data.page + 1) + ')">下一页</button>';
+            document.getElementById('pagination').innerHTML = html;
+        }
+
+        function debounceSearch() {
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(function() { loadLogs(1); }, 500);
+        }
+
+        // 初始化
+        loadActions();
+        loadLogs();
+    </script>
+</body>
+</html>

@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<!-- Copyright (c) 2026 qiumaimai - Licensed under the MIT License. See the LICENSE file. -->
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>实验详情 - {{ experiment.sample_code or experiment.commission_no }}</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <style>
+        .info-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+        @media (max-width: 1024px) { .info-grid { grid-template-columns: repeat(2, 1fr); } }
+        .info-item { padding: 12px; background: var(--gray-50); border-radius: var(--radius); }
+        .info-item .label { font-size: 11px; color: var(--gray-500); text-transform: uppercase; }
+        .info-item .value { font-size: 15px; font-weight: 600; margin-top: 2px; }
+        .rst { margin-top: 16px; padding: 24px; background: linear-gradient(135deg,#DFF6DD,#c8e6c9); border-radius: var(--radius); text-align: center; }
+        .rst-tt { font-size: 14px; color: var(--gray-600); }
+        .rst-val { font-size: 36px; font-weight: 700; color: var(--success); margin: 8px 0; }
+        .cbar { display: flex; gap: 12px; align-items: center; justify-content: center; padding: 16px; background: var(--success-light); border-radius: var(--radius); margin-top: 16px; }
+        .scf { display: flex; gap: 12px; align-items: flex-end; }
+        .scf .fg { flex: 1; margin-bottom: 0; }
+        .at { color: var(--primary); font-weight: 500; }
+        .main-layout { display:flex; gap:0; min-height:calc(100vh - 200px); }
+        @media(max-width:1024px){ .main-layout{flex-direction:column;} }
+        .tab-nav { display:flex; flex-direction:column; width:130px; min-width:130px; border-right:2px solid var(--gray-200); padding-top:8px; background:var(--gray-50); border-radius:var(--radius) 0 0 var(--radius); }
+        @media(max-width:1024px){ .tab-nav{flex-direction:row;width:100%;min-width:auto;border-right:none;border-bottom:2px solid var(--gray-200);overflow-x:auto;padding-top:0;} }
+        .tab-nav .tab { padding:10px 12px; cursor:pointer; font-size:13px; font-weight:500; color:var(--gray-600); border-left:3px solid transparent; transition:all 0.2s; text-decoration:none; display:block; white-space:nowrap; }
+        @media(max-width:1024px){ .tab-nav .tab{border-left:none;border-bottom:3px solid transparent;padding:8px 12px;font-size:13px;} }
+        .tab-nav .tab:hover { color:var(--primary); background:var(--primary-light); }
+        .tab-nav .tab.active { color:var(--primary); border-left-color:var(--primary); background:var(--primary-light); font-weight:600; }
+        @media(max-width:1024px){ .tab-nav .tab.active{border-left-color:transparent;border-bottom-color:var(--primary);} }
+        .page-content { flex:1; padding-left:20px; min-width:0; }
+        @media(max-width:1024px){ .page-content{padding-left:0;} }
+    </style>
+</head>
+<body>
+<nav class="navbar">
+    <div class="navbar-brand"><span>三点比较式臭袋法臭气测定实验软件</span></div>
+    <span class="network-mode-indicator" id="networkModeIndicator" onclick="openQR()" title="点击管理网络连接">
+        <span class="net-mode-dot lan"></span>
+        <span class="net-mode-text">检测中...</span>
+    </span>
+    <div class="navbar-actions">
+        <a href="{{ '/admin' if is_admin else '/pc' }}/dashboard?tab=experiments&commission_no={{ experiment.commission_no or '' }}" class="btn btn-outline btn-sm">← 返回列表</a>
+        <a href="/api/experiment/{{ experiment.id }}/export/pdf" class="btn btn-outline btn-sm" target="_blank">在线查看PDF</a>
+        <span class="user-info">{{ session.display_name }}</span>{% if is_admin %}<span class="role-badge admin">管理员</span>{% elif user_role == 'verifier' %}<span class="role-badge verifier">校核员</span>{% elif user_role == 'reviewer' %}<span class="role-badge reviewer">复核员</span>{% else %}<span class="role-badge pc">配气师</span>{% endif %}<button class="btn btn-outline btn-sm" onclick="openQR()" title="网络连接管理" style="font-size:16px;padding:4px 8px;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1"/></svg></button><a href="/logout" class="btn btn-outline btn-sm">退出</a>
+    </div>
+</nav>
+<div class="container">
+    <div class="main-layout">
+    <div class="tab-nav">
+        {% if is_admin %}
+        <a href="/admin/dashboard?tab=create" class="tab {{ 'active' if not experiment.sample_code else '' }}">新建实验</a>
+        <a href="/admin/dashboard?tab=experiments" class="tab {{ '' if not experiment.sample_code else 'active' }}">实验列表</a>
+        <a href="/admin/verification" class="tab">校核</a>
+        <a href="/admin/review" class="tab">复核</a>
+        <a href="/admin/archive" class="tab">数据归档</a>
+        <a href="/admin/personnel" class="tab">嗅辨资料库</a>
+        <a href="/admin/certification" class="tab">上岗证管理</a>
+        <a href="/admin/dashboard?tab=users" class="tab">账户管理</a>
+        <a href="/admin/control_number" class="tab">文件受控号</a>
+        <a href="/admin/audit_log" class="tab">操作日志</a>
+        {% else %}
+        <a href="/pc/dashboard?tab=create" class="tab {{ 'active' if not experiment.sample_code else '' }}">新建实验</a>
+        <a href="/pc/dashboard?tab=experiments" class="tab {{ '' if not experiment.sample_code else 'active' }}">实验列表</a>
+        <a href="/pc/certification" class="tab">上岗证管理</a>
+        <a href="/pc/personnel" class="tab">嗅辨资料库</a>
+        <a href="/pc/audit_log" class="tab">操作日志</a>
+        {% endif %}
+    </div>
+    <div class="page-content">
+
+{% if not experiment.sample_code %}
+<div class="card" style="border-color:var(--warning);">
+    <div class="card-header" style="background:var(--warning-light);"><span style="color:var(--warning);"> 请填写样品编号</span></div>
+    <div class="card-body">
+        <p style="font-size:13px;color:var(--gray-500);margin-bottom:12px;">任务单号：<strong>{{ experiment.commission_no }}</strong>，请为此样品指定唯一的样品编号后开始实验。</p>
+        <div class="scf"><div class="fg"><label class="form-label">样品编号 *</label><input type="text" class="form-control" id="sampleCodeInput" placeholder="如: HJ-20260601-001" style="font-size:16px;"></div><button class="btn btn-primary" onclick="setSampleCode()" style="height:38px;min-width:100px;">确认并开始</button></div>
+    </div>
+</div>
+{% endif %}
+<!-- 实验信息 -->
+<div class="card">
+    <div class="card-header"><span>实验信息</span><span class="badge badge-{{ experiment.status }}">{{ {'draft':'草稿','pairing':'配气中','sniffing':'嗅辨中','completed':'已完成'}.get(experiment.status, experiment.status) }}</span></div>
+    <div class="card-body">
+        <div class="info-grid">
+            <div class="info-item"><div class="label">任务单号</div><div class="value">{{ experiment.commission_no or '-' }}</div></div>
+            <div class="info-item"><div class="label">样品编号</div><div class="value">{{ experiment.sample_code or '(未填写)' }}</div></div>
+            <div class="info-item"><div class="label">样品类型</div><div class="value"><span class="badge badge-{{ experiment.sample_type }}">{{ {'ambient':'环境空气','fugitive':'无组织排放','stationary':'固定污染源'}.get(experiment.sample_type) }}</span></div></div>
+            <div class="info-item"><div class="label">分析日期</div><div class="value">{{ experiment.analysis_date or '-' }}</div></div>
+            <div class="info-item"><div class="label">样品名称</div><div class="value">{{ experiment.sample_name or '-' }}</div></div>
+            <div class="info-item"><div class="label">采样地点</div><div class="value">{{ experiment.sampling_location or '-' }}</div></div>
+            <div class="info-item"><div class="label">采样日期</div><div class="value">{{ experiment.sampling_date or '-' }}</div></div>
+            <div class="info-item"><div class="label">采样方法</div><div class="value">{{ experiment.sampling_method or '-' }}</div></div>
+            <div class="info-item"><div class="label">环境温度</div><div class="value">{{ experiment.env_temperature or '-' }} ℃</div></div>
+            <div class="info-item"><div class="label">环境湿度</div><div class="value">{{ experiment.env_humidity or '-' }}%RH</div></div>
+            <div class="info-item"><div class="label">大气压</div><div class="value">{{ experiment.env_pressure or '-' }} kPa</div></div>
+            <div class="info-item"><div class="label">初始稀释倍数</div><div class="value">{{ experiment.initial_dilution }}</div></div>
+            <div class="info-item"><div class="label">嗅辨袋体积</div><div class="value">{{ experiment.bag_volume }} L</div></div>
+            <div class="info-item"><div class="label">嗅辨员人数</div><div class="value">{{ sniffers|length }} 人</div></div>
+            {% if experiment.analysis_start_time %}<div class="info-item"><div class="label">分析开始时间</div><div class="value at">{{ experiment.analysis_start_time.strftime('%Y-%m-%d %H:%M:%S') }}</div></div>{% endif %}
+            {% if experiment.notes %}<div class="info-item"><div class="label">备注</div><div class="value" style="font-size:12px;">{{ experiment.notes }}</div></div>{% endif %}
+        </div>
+    </div>
+</div>
+<!-- 嗅辨员 -->
+<div class="card"><div class="card-header">嗅辨员</div><div class="card-body"><div style="display:flex;gap:12px;flex-wrap:wrap;">{% for s in sniffers %}<span class="badge badge-completed" style="font-size:13px;">{{ s.name }}</span>{% endfor %}</div></div></div>
+<!-- 配气师 -->
+<div class="card"><div class="card-header">配气师</div><div class="card-body"><div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;">
+    {% if preparer1 %}<span class="badge" style="font-size:13px;background:var(--primary-light);color:var(--primary);">配气师1：{{ preparer1.display_name }}</span>{% else %}<span class="badge" style="font-size:13px;background:var(--warning-light);color:var(--warning);"> 未指定</span>{% endif %}
+    {% if preparer2 %}<span class="badge" style="font-size:13px;background:var(--primary-light);color:var(--primary);">配气师2：{{ preparer2.display_name }}</span>{% else %}<span class="badge" style="font-size:13px;background:var(--warning-light);color:var(--warning);"> 未指定</span>{% endif %}
+</div></div></div>
+<!-- 操作按钮 -->
+{% if experiment.status in ('draft','pairing') %}
+<div class="card"><div class="card-body" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+    {% if experiment.sample_type == 'stationary' and experiment.extra_round_added %}
+    <div style="width:100%;padding:12px;background:var(--warning-light);border-radius:8px;margin-bottom:8px;font-size:13px;color:var(--warning-dark);">
+        <strong> 补充实验（HJ 1262 8.4.4.2）：</strong>上次t检验表明两次嗅辨阈值存在显著性差异，已自动创建第3次配气。请为所有稀释倍数完成第3次配气后重新计算。
+    </div>
+    {% endif %}
+    <button class="btn btn-primary" onclick="createRound()" {% if not experiment.sample_code %}disabled{% endif %}> 创建稀释轮次</button>
+    {% if rounds|length > 0 %}<button class="btn btn-success" onclick="startExperiment()" {% if not experiment.preparer1_id or not experiment.preparer2_id %}disabled{% endif %}> 开始嗅辨实验</button>{% endif %}
+    <span style="color:var(--gray-500);font-size:13px;">
+        {% if not experiment.sample_code %} 请先填写样品编号
+        {% elif not experiment.preparer1_id or not experiment.preparer2_id %} 根据HJ 1262-2022标准，配气师必须2名，请先完善配气师信息
+        {% elif rounds|length > 0 %}每轮每人需重复 <strong>{{ experiment.repetition_count }}</strong> 次，确认后点击"开始实验"
+        {% else %}请先创建稀释轮次{% endif %}
+    </span>
+</div></div>
+{% endif %}
+{% if experiment.status == 'sniffing' %}
+<div class="card"><div class="card-body" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;"><span style="color:var(--warning);font-size:13px;"> 实验中，嗅辨师正在进行嗅辨操作（每轮每人{{ experiment.repetition_count }}次重复）</span></div></div>
+{% endif %}
+<div id="analysisBanner" style="display:none;"></div>
+<!-- 计算为系统自动触发（嗅辨提交后自动t检验+计算），无需手动按钮 -->
+
+
+
+<!-- 稀释轮次操作区 -->
+<div class="card"><div class="card-header"><span>稀释轮次操作 ({{ round_groups|length }} 个稀释倍数)</span><span style="font-size:12px;color:var(--gray-500);">标准序列: {{ dilution_sequence|join('→') }}</span></div>
+<div class="card-body">
+{% for rn, sub_rounds in round_groups|dictsort %}
+<div style="margin-bottom:16px;border:1px solid var(--gray-200);border-radius:var(--radius);overflow:hidden;">
+<div style="background:var(--gray-50);padding:10px 16px;display:flex;justify-content:space-between;align-items:center;">
+<div><strong>第 {{ rn }} 轮</strong><span style="margin-left:8px;">稀释倍数: <strong>{{ sub_rounds[0].dilution_factor }}</strong></span><span style="margin-left:8px;">样品注入量: {{ sub_rounds[0].sample_volume_ml or '-' }} mL</span></div>
+<div>{% set cc = sub_rounds|selectattr('status','equalto','completed')|list|length %}{% set ec = sub_rounds[0].expected_sub_rounds %}<span style="font-size:12px;color:var(--gray-500);">{{ cc }}/{{ ec }} 次配气完成</span></div>
+</div>
+{% for rd in sub_rounds %}
+<div style="padding:12px 16px;{% if not loop.last %}border-bottom:1px solid var(--gray-100);{% endif %}{% if rd.status=='pending' %}background:var(--primary-light);{% endif %}">
+<!-- 第一行：轮次信息 + 有臭气袋 -->
+<div style="display:flex;justify-content:space-between;align-items:center;">
+<strong style="color:var(--primary);">{{ rd.dilution_factor }}倍{{ sub_round_labels.get(rd.sub_round_number,'第'~rd.sub_round_number|string~'次') }}配气</strong>
+<div style="display:flex;align-items:center;gap:8px;">
+{% if rd.id in round_assignments %}{% for s in sniffers %}{% if s.id in round_assignments[rd.id] %}<span style="font-size:12px;color:var(--primary);">嗅辨员{{ s.name|replace('嗅辨员','') }}：{{ round_assignments[rd.id][s.id] }}</span>{% endif %}{% endfor %}
+{% else %}<span style="font-size:12px;">有臭气袋: <strong style="color:var(--primary);">袋 {{ rd.correct_bag }}</strong></span>{% endif %}
+<span class="badge badge-{{ 'completed' if rd.status=='completed' else 'sniffing' }}">{{ '已完成' if rd.status=='completed' else '待嗅辨' }}</span>
+</div></div>
+<!-- 第二行：嗅辨员 + 答题状态 -->
+<div style="display:flex;justify-content:space-evenly;flex-wrap:wrap;align-items:center;margin-top:8px;padding-top:8px;border-top:1px dashed var(--gray-200);">
+{% for s in sniffers %}
+  {% set sr_list = round_results.get(rd.id, [])|selectattr('sniffer_id','equalto',s.id)|list %}
+  {% if sr_list|length > 0 %}
+    {% for sr in sr_list %}
+    <span style="display:inline-flex;align-items:center;gap:4px;font-size:16px;">{{ s.name }}<span style="display:inline-block;text-align:center;width:60px;padding:4px 0;border-radius:4px;font-size:14px;font-weight:bold;{% if sr.confidence == 'uncertain' and sr.is_correct %}background:#fff3cd;color:#f0a020{% elif sr.is_correct %}background:var(--success-light);color:var(--success){% else %}background:var(--danger-light);color:var(--danger){% endif %}">{% if sr.confidence == 'uncertain' %}猜测{{ sr.selected_bag }}{% else %}{{ sr.selected_bag }}{% endif %}</span></span>
+    {% endfor %}
+  {% else %}
+    <span style="display:inline-flex;align-items:center;gap:4px;font-size:16px;color:var(--gray-500);">{{ s.name }}<span style="display:inline-block;text-align:center;width:60px;padding:4px 0;border-radius:4px;font-size:14px;background:var(--gray-100);color:var(--gray-400);">--</span></span>
+  {% endif %}
+{% endfor %}
+</div></div>
+{% endfor %}
+{% set aec = sub_rounds|selectattr('status','equalto','completed')|list|length == sub_rounds|length %}
+{% if aec and sub_rounds|length < sub_rounds[0].expected_sub_rounds %}<div style="padding:10px 16px;background:var(--warning-light);text-align:center;"><span style="font-size:13px;color:var(--warning);margin-right:8px;"> 前{{ sub_rounds|length }}次配气已完成，还需 {{ sub_rounds[0].expected_sub_rounds - sub_rounds|length }} 次</span><button class="btn btn-primary btn-sm" onclick="startNextSub({{ rn }})"> 开始{{ sub_round_labels.get(sub_rounds|length+1,'第'~(sub_rounds|length+1)|string~'次') }}配气</button></div>{% endif %}
+</div>
+{% else %}<div style="text-align:center;padding:40px;color:var(--gray-500);">暂无稀释轮次，请点击"创建稀释轮次"开始配气</div>{% endfor %}
+</div></div>
+
+<!-- 图例 -->
+<div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;padding:8px 16px;margin-top:-8px;font-size:12px;color:var(--gray-600);">
+<span style="display:inline-flex;align-items:center;gap:4px;"><span style="width:36px;height:20px;display:inline-block;border-radius:3px;background:var(--success-light);"></span>绿色=答对</span>
+<span style="display:inline-flex;align-items:center;gap:4px;"><span style="width:36px;height:20px;display:inline-block;border-radius:3px;background:var(--danger-light);"></span>红色=答错</span>
+<span style="display:inline-flex;align-items:center;gap:4px;"><span style="width:36px;height:20px;display:inline-block;border-radius:3px;background:#fff3cd;"></span>黄色=猜测正确</span>
+<span style="display:inline-flex;align-items:center;gap:4px;"><span style="width:36px;height:20px;display:inline-block;border-radius:3px;background:var(--gray-100);"></span>灰色=未开始</span>
+</div>
+
+<!-- 计算结果 -->
+{% if final_result %}
+<div class="rst"><div class="rst-tt">最终臭气浓度（无量纲）</div><div class="rst-val">{{ final_result.odor_concentration }}</div><div style="margin-top:8px;"><span class="badge badge-completed">终止轮次: 第{{ final_result.termination_round if final_result.termination_round else '-' }}轮</span>{% if final_result.alpha %}<span class="badge badge-pairing" style="margin-left:8px;">α={{ "%.4f"|format(final_result.alpha) }}</span><span class="badge badge-pairing" style="margin-left:8px;">β={{ "%.4f"|format(final_result.beta) }}</span>{% endif %}</div>
+{% if final_result.calculation_detail %}<div style="margin-top:16px;padding:16px;background:rgba(255,255,255,0.8);border-radius:8px;text-align:left;font-size:13px;white-space:pre-line;font-family:monospace;">{{ final_result.calculation_detail }}</div>{% endif %}</div>
+{% endif %}
+
+{% if t_test_data and not t_test_data.error %}
+<div class="card" style="margin-top:16px;">
+    <div class="card-header">t检验（配对t检验 · HJ 1262 附录E）</div>
+    <div class="card-body">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
+            <div style="padding:10px;background:var(--gray-50);border-radius:6px;font-size:13px;">
+                <strong>{{ t_test_data.round1_label }}</strong><br/>
+                均值 X̄₁ = {{ t_test_data.xbar1 }}<br/>
+                标准偏差 S₁ = {{ t_test_data.s1 }}<br/>
+                相对偏差 = {{ t_test_data.rel_dev1 }}
+            </div>
+            <div style="padding:10px;background:var(--gray-50);border-radius:6px;font-size:13px;">
+                <strong>{{ t_test_data.round2_label }}</strong><br/>
+                均值 X̄₂ = {{ t_test_data.xbar2 }}<br/>
+                标准偏差 S₂ = {{ t_test_data.s2 }}<br/>
+                相对偏差 = {{ t_test_data.rel_dev2 }}
+            </div>
+        </div>
+        <div style="font-size:13px;color:var(--gray-600);margin-bottom:12px;">
+            相关系数 γ = {{ t_test_data.gamma }}
+        </div>
+        <div style="padding:12px;background:{% if t_test_data.passed %}#DFF6DD{% else %}#FFF4CE{% endif %};border-radius:8px;margin-bottom:8px;">
+            <strong style="font-size:15px;color:{% if t_test_data.passed %}var(--success,#10893E){% else %}var(--danger,#CA5010){% endif %};">{{ t_test_data.t_result }}</strong>
+        </div>
+        <div style="font-size:12px;color:var(--gray-500);">
+            n={{ t_test_data.n }} &nbsp; df={{ t_test_data.df }} &nbsp; |t|={{ t_test_data.t_stat }} &nbsp; t<sub>({{ t_test_data.df }},0.05)</sub>={{ t_test_data.t_crit }}
+        </div>
+    </div>
+</div>
+{% elif t_test_data and t_test_data.error %}
+<div class="card" style="margin-top:16px;">
+    <div class="card-header">t检验（配对t检验 · HJ 1262 附录E）</div>
+    <div class="card-body">
+        <p style="color:var(--gray-500);margin:0;">{{ t_test_data.error }}</p>
+    </div>
+</div>
+{% endif %}
+
+{% if experiment.status == 'completed' %}<div class="cbar"><span style="font-size:15px;font-weight:500;"> 该样品分析已完成</span><button class="btn btn-outline" onclick="goDashboard()"> 返回委托单</button><button class="btn btn-primary" onclick="nextSample()"> 继续下一个样品</button></div>{% endif %}
+
+    </div><!-- page-content close -->
+    </div><!-- main-layout close -->
+</div>
+
+<!-- 创建轮次弹窗 -->
+<div class="modal-overlay" id="roundModal" style="display:none;"><div class="modal" style="max-width:620px;">
+<h3>创建稀释轮次 · 第一次配气</h3><p style="font-size:12px;color:var(--gray-500);margin:-8px 0 12px;">共需 <strong>{{ experiment.repetition_count }}</strong> 次配气。本次配置第1次，后续每次完成后配气师再手动开始下一次</p>
+<form onsubmit="submitRound(event)"><input type="hidden" id="expId" value="{{ experiment.id }}">
+<div class="form-row"><div class="form-group"><label class="form-label">轮次号</label><input type="number" class="form-control" id="roundNumber" value="{{ round_groups|length + 1 }}" required></div>
+<div class="form-group"><label class="form-label">稀释倍数</label><select class="form-control" id="dilutionFactor">{% for d in dilution_sequence %}<option value="{{ d }}">{{ d }}</option>{% endfor %}</select></div></div>
+<div class="form-group"><label class="form-label">样品注入量 (mL)</label><input type="number" class="form-control" id="sampleVolume" step="0.1" placeholder="如: 300"></div>
+<div style="margin-bottom:8px;"><label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:500;"><input type="checkbox" id="individualBags" onchange="toggleIndividualMode()" style="width:16px;height:16px;"><span>每位嗅辨员分配不同有臭气袋</span></label></div>
+<div id="unifiedBagSection"><div class="form-group"><label class="form-label">有臭气袋号 *</label><div style="display:flex;gap:8px;align-items:center;"><select class="form-control" id="correctBag" required style="flex:1;"><option value="A">袋 A</option><option value="B">袋 B</option><option value="C">袋 C</option></select><button type="button" class="btn btn-outline btn-sm" onclick="randomBag()"> 随机</button></div></div></div>
+<div id="individualBagSection" style="display:none;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><label class="form-label" style="margin:0;">每位嗅辨员有臭气袋号</label><button type="button" class="btn btn-outline btn-xs" onclick="randomAllBags()"> 随机分配全部</button></div>
+<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-height:240px;overflow-y:auto;" id="individualBagGrid">{% for s in sniffers %}<div style="display:flex;align-items:center;gap:4px;padding:4px 8px;background:var(--gray-50);border-radius:6px;"><span style="font-size:12px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ s.name }}</span><select class="form-control sniffer-bag-select" data-sniffer="{{ s.id }}" style="width:52px;padding:2px 4px;font-size:13px;"><option value="A">A</option><option value="B">B</option><option value="C">C</option></select></div>{% endfor %}</div></div>
+<div style="font-size:12px;color:var(--gray-500);margin:12px 0;"> 将创建 <strong>第1次</strong> 配气，后续 <strong id="remainingRep">{{ experiment.repetition_count - 1 }}</strong> 次在完成后手动开始</div>
+<div class="modal-actions"><button type="button" class="btn btn-outline" onclick="document.getElementById('roundModal').style.display='none'">取消</button><button type="submit" class="btn btn-primary">创建第1次配气</button></div></form></div></div>
+
+<!-- 下一配气子轮次弹窗 -->
+<div class="modal-overlay" id="nextSubRoundModal" style="display:none;"><div class="modal" style="max-width:620px;">
+<h3 id="nextSubTitle">开始下一配气轮次</h3><p style="font-size:12px;color:var(--gray-500);margin:-8px 0 12px;" id="nextSubInfo">前次配气已完成，请配置本次配气参数</p>
+<form onsubmit="submitNextSub(event)"><input type="hidden" id="nextExpId" value="{{ experiment.id }}"><input type="hidden" id="nextRoundNumber">
+<div style="background:var(--gray-50);padding:8px 12px;border-radius:6px;margin-bottom:12px;font-size:13px;"><span>稀释倍数: </span><strong id="nextSubDilFactor">-</strong><span> · </span><strong id="nextSubLabel">-</strong></div>
+<div style="margin-bottom:8px;"><label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:500;"><input type="checkbox" id="nextIndividualBags" onchange="toggleNextIndividualMode()" style="width:16px;height:16px;"><span>每位嗅辨员分配不同有臭气袋</span></label></div>
+<div id="nextUnifiedBagSection"><div class="form-group"><label class="form-label">有臭气袋号 *</label><div style="display:flex;gap:8px;align-items:center;"><select class="form-control" id="nextCorrectBag" required style="flex:1;"><option value="A">袋 A</option><option value="B">袋 B</option><option value="C">袋 C</option></select><button type="button" class="btn btn-outline btn-sm" onclick="nextRandomBag()"> 随机</button></div></div></div>
+<div id="nextIndividualBagSection" style="display:none;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><label class="form-label" style="margin:0;">每位嗅辨员有臭气袋号</label><button type="button" class="btn btn-outline btn-xs" onclick="nextRandomAllBags()"> 随机分配全部</button></div>
+<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-height:240px;overflow-y:auto;">{% for s in sniffers %}<div style="display:flex;align-items:center;gap:4px;padding:4px 8px;background:var(--gray-50);border-radius:6px;"><span style="font-size:12px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ s.name }}</span><select class="form-control next-sniffer-bag-select" data-sniffer="{{ s.id }}" style="width:52px;padding:2px 4px;font-size:13px;"><option value="A">A</option><option value="B">B</option><option value="C">C</option></select></div>{% endfor %}</div></div>
+<div class="modal-actions"><button type="button" class="btn btn-outline" onclick="document.getElementById('nextSubRoundModal').style.display='none'">取消</button><button type="submit" class="btn btn-primary" id="nextSubSubmitBtn">开始配气</button></div></form></div></div>
+
+<script>
+const expId = {{ experiment.id }};
+const commissionNo = '{{ experiment.commission_no or "" }}';
+const repCount = {{ experiment.repetition_count }};
+
+async function setSampleCode(){
+    const code = document.getElementById('sampleCodeInput').value.trim();
+    if(!code){alert('请输入样品编号');return;}
+    try{const r=await fetch(`/api/experiment/${expId}/set_sample_code`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sample_code:code})});const d=await r.json();if(d.success)location.reload();else alert('设置失败: '+(d.message||'未知错误'));}catch(e){alert('操作失败: '+e.message);}
+}
+
+function nextSample(){var dash='{{ "/admin" if is_admin else "/pc" }}/dashboard';if(commissionNo)window.location.href=dash+'?tab=experiments&commission_no='+encodeURIComponent(commissionNo);else window.location.href=dash+'?tab=experiments';}
+function goDashboard(){window.location.href='{{ "/admin" if is_admin else "/pc" }}/dashboard?tab=experiments&commission_no='+encodeURIComponent(commissionNo);}
+
+function createRound(){
+    {% set last_rn = round_groups.keys()|list|sort|last %}
+    {% if last_rn is not none %}
+    {% set last_subs = round_groups[last_rn] %}
+    {% set incomplete = last_subs|selectattr('status','ne','completed')|list %}
+    {% if incomplete|length > 0 %}
+    alert(' 当前第{{ last_rn }}轮还有 {{ incomplete|length }} 次配气未完成，请完成后才能创建新的稀释轮次。');
+    return;
+    {% endif %}
+    {% endif %}
+    document.getElementById('roundModal').style.display='flex';
+    var gc={{ round_groups|length }};
+    var seq=[{{ dilution_sequence|join(',') }}];
+    if(gc<seq.length)document.getElementById('dilutionFactor').value=seq[gc];
+    document.getElementById('roundNumber').value=gc+1;
+    document.getElementById('remainingRep').textContent=repCount-1;
+    document.getElementById('individualBags').checked=false;
+    toggleIndividualMode();
+}
+function toggleIndividualMode(){var c=document.getElementById('individualBags').checked;document.getElementById('unifiedBagSection').style.display=c?'none':'block';document.getElementById('individualBagSection').style.display=c?'block':'none';document.getElementById('correctBag').required=!c;}
+function randomBag(){document.getElementById('correctBag').value=['A','B','C'][Math.floor(Math.random()*3)];}
+function randomAllBags(){document.querySelectorAll('.sniffer-bag-select').forEach(s=>{s.value=['A','B','C'][Math.floor(Math.random()*3)];});}
+
+async function submitRound(e){
+    e.preventDefault();
+    var individual=document.getElementById('individualBags').checked;
+    var data={round_number:parseInt(document.getElementById('roundNumber').value),dilution_factor:parseInt(document.getElementById('dilutionFactor').value),sample_volume_ml:parseFloat(document.getElementById('sampleVolume').value)||0,repetition_count:repCount,individual_bags:individual,correct_bag:document.getElementById('correctBag').value,sniffer_bags:{}};
+    if(individual){document.querySelectorAll('.sniffer-bag-select').forEach(s=>{data.sniffer_bags[s.dataset.sniffer]=s.value;});}
+    try{var r=await fetch(`/api/experiment/${expId}/round/create`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});var d=await r.json();if(d.success)location.reload();else alert('创建失败: '+(d.message||'未知错误'));}catch(e){alert('创建失败: '+e.message);}
+}
+
+var subLabels={1:'第一次',2:'第二次',3:'第三次',4:'第四次',5:'第五次'};
+var nextRoundNumber=0;
+function startNextSub(rn){
+    nextRoundNumber=rn;
+    fetch(`/api/experiment/${expId}/analysis`).then(r=>r.json()).then(function(a){
+        var found=a.rounds.find(function(r){return r.round_number===rn;});
+        var ns=found?found.sub_rounds.length+1:1;
+        var df=found?found.dilution_factor:0;
+        document.getElementById('nextRoundNumber').value=rn;
+        document.getElementById('nextSubDilFactor').textContent=df||'?';
+        document.getElementById('nextSubTitle').textContent='开始'+ (subLabels[ns]||('第'+ns+'次'))+'配气';
+        document.getElementById('nextSubLabel').textContent=(df||'?')+'倍'+(subLabels[ns]||('第'+ns+'次'))+'配气';
+        document.getElementById('nextSubInfo').textContent='前几次配气已完成，请配置本次'+(subLabels[ns]||('第'+ns+'次'))+'配气参数';
+        document.getElementById('nextSubSubmitBtn').textContent='开始'+(subLabels[ns]||('第'+ns+'次'))+'配气';
+        document.getElementById('nextIndividualBags').checked=false;toggleNextIndividualMode();
+        document.getElementById('nextCorrectBag').value='A';
+        document.getElementById('nextSubRoundModal').style.display='flex';
+    });
+}
+function toggleNextIndividualMode(){var c=document.getElementById('nextIndividualBags').checked;document.getElementById('nextUnifiedBagSection').style.display=c?'none':'block';document.getElementById('nextIndividualBagSection').style.display=c?'block':'none';document.getElementById('nextCorrectBag').required=!c;}
+function nextRandomBag(){document.getElementById('nextCorrectBag').value=['A','B','C'][Math.floor(Math.random()*3)];}
+function nextRandomAllBags(){document.querySelectorAll('.next-sniffer-bag-select').forEach(s=>{s.value=['A','B','C'][Math.floor(Math.random()*3)];});}
+
+async function submitNextSub(e){
+    e.preventDefault();
+    var rn=parseInt(document.getElementById('nextRoundNumber').value);
+    var individual=document.getElementById('nextIndividualBags').checked;
+    var data={individual_bags:individual,correct_bag:document.getElementById('nextCorrectBag').value,sniffer_bags:{}};
+    if(individual){document.querySelectorAll('.next-sniffer-bag-select').forEach(s=>{data.sniffer_bags[s.dataset.sniffer]=s.value;});}
+    try{var r=await fetch(`/api/experiment/${expId}/round/${rn}/next_sub`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});var d=await r.json();if(d.success)location.reload();else alert('操作失败: '+(d.message||'未知错误'));}catch(e){alert('操作失败: '+e.message);}
+}
+
+async function startExperiment(){if(!confirm('确定开始嗅辨实验吗？嗅辨师将可以在手机端操作。'))return;try{var r=await fetch(`/api/experiment/${expId}/start`,{method:'POST'});var d=await r.json();if(d.success)location.reload();else alert('无法开始实验: '+(d.message||'未知错误'));}catch(e){alert('操作失败: '+e.message);}}
+
+async function checkAnalysis(){try{var r=await fetch(`/api/experiment/${expId}/analysis`);var a=await r.json();updateAnalysisUI(a);}catch(e){console.log('分析查询失败:',e);}}
+function updateAnalysisUI(a){
+    var b=document.getElementById('analysisBanner');if(!b)return;
+    if(a.can_calculate){
+        b.className='card';b.style.borderColor='var(--success)';b.style.background='var(--success-light)';
+        var tTestHint='';
+        if(a.t_test_passed===false){
+            tTestHint='<div style="margin-top:8px;font-size:12px;color:var(--warning-dark);"><strong> t检验预判：</strong>|t|='+(a.t_stat||'-')+'≥'+(a.t_crit||'-')+'，存在显著性差异。嗅辨完成后系统将自动补充第3次实验。</div>';
+        }else if(a.t_test_passed===true){
+            tTestHint='<div style="margin-top:8px;font-size:12px;color:var(--success);"><strong> t检验预判：</strong>|t|='+(a.t_stat||'-')+'＜'+(a.t_crit||'-')+'，无显著性差异，嗅辨完成后系统将自动计算。</div>';
+        }else{
+            tTestHint='<div style="margin-top:8px;font-size:12px;color:var(--gray-500);"><strong> 待嗅辨完成后系统将自动计算</strong></div>';
+        }
+        b.innerHTML='<div class="card-body"><div><strong style="color:var(--success);"> '+a.message+'</strong>（系统自动计算）'+tTestHint+'</div></div>';
+    }
+    else if(a.need_next_round){b.className='card';b.style.borderColor='var(--warning)';b.style.background='var(--warning-light)';b.innerHTML='<div class="card-body" style="display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap;"><div><strong style="color:var(--warning);"> '+a.message+'</strong></div><button class="btn btn-primary" onclick="createRound()"> 创建下一轮</button></div>';}
+}
+function createRound(){document.getElementById('roundModal').style.display='flex';document.getElementById('roundNumber').value={{ round_groups|length + 1 }};document.getElementById('remainingRep').textContent=Math.max(0,repCount-1);}
+function toggleIndividualMode(){var c=document.getElementById('individualBags').checked;document.getElementById('unifiedBagSection').style.display=c?'none':'block';document.getElementById('individualBagSection').style.display=c?'block':'none';document.getElementById('correctBag').required=!c;}
+function randomBag(){document.getElementById('correctBag').value=['A','B','C'][Math.floor(Math.random()*3)];}
+function randomAllBags(){document.querySelectorAll('.sniffer-bag-select').forEach(s=>{s.value=['A','B','C'][Math.floor(Math.random()*3)];});}
+function nextSample(){var dash='{{ "/admin" if is_admin else "/pc" }}/dashboard';if(commissionNo)window.location.href=dash+'?tab=experiments&commission_no='+encodeURIComponent(commissionNo);else window.location.href=dash+'?tab=experiments';}
+function goDashboard(){window.location.href='{{ "/admin" if is_admin else "/pc" }}/dashboard?tab=experiments&commission_no='+encodeURIComponent(commissionNo);}
+document.addEventListener('DOMContentLoaded',function(){checkAnalysis();setInterval(checkAnalysis,10000);{% if experiment.status == 'sniffing' %}setInterval(function(){location.reload();},15000);{% endif %}});
+</script>
+{% include 'network_panel.html' %}
+{% include 'qr_modal.html' %}
+</body></html>

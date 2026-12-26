@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<!-- Copyright (c) 2026 qiumaimai - Licensed under the MIT License. See the LICENSE file. -->
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>复核 - HJ 1262-2022</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <style>
+        .stats-row { display:grid; grid-template-columns:repeat(1,1fr); gap:16px; margin-bottom:24px; max-width:200px; }
+        .action-btns{display:flex;gap:6px;flex-wrap:nowrap;align-items:center;}
+        .wf-badge{padding:2px 10px;border-radius:12px;font-size:12px;font-weight:500;}
+        .experiment-table th, .experiment-table td { vertical-align: middle; }
+        .wf-verified{background:#e1f5fe;color:#0277bd;}
+        .wf-reviewed{background:#DFF6DD;color:#10893E;}
+        .wf-archived{background:#f3e5f5;color:#7b1fa2;}
+        .main-layout { display:flex; gap:0; min-height:calc(100vh - 200px); }
+        @media(max-width:1024px){ .main-layout{flex-direction:column;} }
+        .tab-nav { display:flex; flex-direction:column; width:130px; min-width:130px; border-right:2px solid var(--gray-200); padding-top:8px; background:var(--gray-50); border-radius:var(--radius) 0 0 var(--radius); }
+        @media(max-width:1024px){ .tab-nav{flex-direction:row;width:100%;min-width:auto;border-right:none;border-bottom:2px solid var(--gray-200);overflow-x:auto;padding-top:0;} }
+        .tab-nav .tab { padding:10px 12px; cursor:pointer; font-size:13px; font-weight:500; color:var(--gray-600); border-left:3px solid transparent; transition:all 0.2s; text-decoration:none; display:block; white-space:nowrap; }
+        @media(max-width:1024px){ .tab-nav .tab{border-left:none;border-bottom:3px solid transparent;padding:8px 12px;font-size:13px;} }
+        .tab-nav .tab:hover { color:var(--primary); background:var(--primary-light); }
+        .tab-nav .tab.active { color:var(--primary); border-left-color:var(--primary); background:var(--primary-light); font-weight:600; }
+        @media(max-width:1024px){ .tab-nav .tab.active{border-left-color:transparent;border-bottom-color:var(--primary);} }
+        .page-content { flex:1; padding-left:20px; min-width:0; }
+        @media(max-width:1024px){ .page-content{padding-left:0;} }
+    </style>
+</head>
+<body>
+<nav class="navbar">
+    <div class="navbar-brand"><span>三点比较式臭袋法臭气测定实验软件</span></div>
+    <span class="network-mode-indicator" id="networkModeIndicator" onclick="openQR()" title="点击管理网络连接">
+        <span class="net-mode-dot lan"></span>
+        <span class="net-mode-text">检测中...</span>
+    </span>
+    <div class="navbar-actions">
+        <span class="user-info">{{ session.display_name }}</span>
+        {% if is_admin %}<span class="role-badge admin">管理员</span>{% elif user_role == 'reviewer' %}<span class="role-badge reviewer">复核员</span>{% elif user_role == 'verifier' %}<span class="role-badge verifier">校核员</span>{% else %}<span class="role-badge pc">配气师</span>{% endif %}
+        <button class="btn btn-outline btn-sm" onclick="openQR()" title="网络连接管理" style="font-size:16px;padding:4px 8px;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1"/></svg></button>
+        <a href="/logout" class="btn btn-outline btn-sm">退出</a>
+    </div>
+</nav>
+
+    <div class="container">
+        <div class="main-layout">
+        <div class="tab-nav">
+            {% if is_admin %}
+            <a href="/admin/dashboard?tab=create" class="tab">新建实验</a>
+            <a href="/admin/dashboard?tab=experiments" class="tab">实验列表</a>
+            <a href="/admin/verification" class="tab">校核</a>
+            <a href="/admin/review" class="tab active">复核</a>
+            <a href="/admin/archive" class="tab">数据归档</a>
+            <a href="/admin/personnel" class="tab">嗅辨资料库</a>
+            <a href="/admin/certification" class="tab">上岗证管理</a>
+            <a href="/admin/dashboard?tab=users" class="tab">账户管理</a>
+            <a href="/admin/control_number" class="tab">文件受控号</a>
+            <a href="/admin/audit_log" class="tab">操作日志</a>
+            {% elif user_role == 'verifier' %}
+            <a href="/pc/verification" class="tab">校核</a>
+            {% elif user_role == 'reviewer' %}
+            <a href="/pc/review" class="tab active">复核</a>
+            <a href="/pc/audit_log" class="tab">操作日志</a>
+            {% else %}
+            <!-- pc_operator -->
+            <a href="/pc/dashboard?tab=create" class="tab">新建实验</a>
+            <a href="/pc/dashboard?tab=experiments" class="tab">实验列表</a>
+            <a href="/pc/verification" class="tab">校核</a>
+            <a href="/pc/review" class="tab active">复核</a>
+            <a href="/pc/archive" class="tab">数据归档</a>
+            <a href="/pc/certification" class="tab">上岗证管理</a>
+            <a href="/pc/personnel" class="tab">嗅辨资料库</a>
+            <a href="/pc/audit_log" class="tab">操作日志</a>
+            {% endif %}
+        </div>
+        <div class="page-content">
+
+        <div class="stats-row">
+            <div class="stat-item">
+                <div class="stat-value">{{ experiments|length }}</div>
+                <div class="stat-label">待复核样品</div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">复核列表</div>
+            <div class="card-body" style="padding:0;">
+                <div class="table-container" style="padding:16px;">
+                {% if experiments %}
+                <table class="experiment-table">
+                    <thead>
+                        <tr>
+                            <th class="exp-col-sample" style="width:11%;">样品编号</th>
+                            <th class="exp-col-commission" style="width:11%;">委托单号</th>
+                            <th class="exp-col-type" style="width:8%;">类型</th>
+                            <th class="exp-col-conc" style="width:7%;">样品浓度</th>
+                            <th class="exp-col-vstatus" style="width:11%;">校核状态</th>
+                            <th class="exp-col-rstatus" style="width:11%;">复核状态</th>
+                            <th style="width:35%;">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for exp in experiments %}
+                        {% set wf = workflows.get(exp.id) %}
+                        <tr>
+                            <td class="exp-col-sample" style="width:11%;"><strong>{{ exp.sample_code or '(未填写)' }}</strong></td>
+                            <td class="exp-col-commission" style="width:11%;">{{ exp.commission_no or '-' }}</td>
+                            <td class="exp-col-type" style="width:8%;"><span class="badge badge-{{ exp.sample_type }}">{{
+                                {'ambient':'环境空气','fugitive':'无组织排放','stationary':'固定污染源'}.get(exp.sample_type, exp.sample_type) }}</span></td>
+                            <td class="exp-col-conc" style="width:7%;"><strong>{{ exp_concentration.get(exp.id, '-') }}</strong></td>
+                            <td class="exp-col-vstatus" style="width:11%;">
+                                {% if wf and wf.verified_by %}
+                                <span class="wf-badge wf-verified">已校核</span><br>
+                                <small>{{ wf.verifier.display_name }}</small>
+                                {% else %}<span style="color:#999;">未校核</span>{% endif %}
+                            </td>
+                            <td class="exp-col-rstatus" style="width:11%;">
+                                {% if wf and wf.archived_by %}
+                                <span class="wf-badge wf-archived">已归档</span><br>
+                                <small>{{ wf.reviewer.display_name if wf.reviewer else '' }}</small>
+                                {% elif wf and wf.reviewed_by %}
+                                <span class="wf-badge wf-reviewed">已复核</span><br>
+                                <small>{{ wf.reviewer.display_name }}</small>
+                                <div style="font-size:11px;color:#CA5010;margin-top:2px;">待归档</div>
+                                {% else %}
+                                <span style="color:#CA5010;">待复核</span>
+                                {% endif %}
+                            </td>
+                            <td style="width:35%;">
+                                <div class="action-btns">
+                                    <a href="{{ '/admin' if is_admin else '/pc' }}/review/{{ exp.id }}" class="btn btn-outline btn-sm">查看详情</a>
+                                    <a href="/api/experiment/{{ exp.id }}/export/pdf" class="btn btn-outline btn-sm" target="_blank">在线查看PDF</a>
+                                    {% if wf and wf.verified_by and not wf.reviewed_by %}
+                                    <button class="btn btn-primary btn-sm" onclick="submitReview({{ exp.id }})">提交复核</button>
+                                    <button class="btn btn-danger btn-sm" onclick="rejectReview({{ exp.id }})">退回</button>
+                                    {% elif wf and wf.reviewed_by and not wf.archived_by %}
+                                    <button class="btn btn-success btn-sm" onclick="archiveReview({{ exp.id }})">数据归档</button>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% else %}
+                <div style="text-align:center;padding:40px;color:var(--gray-500);">暂无需要复核的样品</div>
+                {% endif %}
+                </div>
+            </div>
+        </div>
+        </div><!-- page-content close -->
+        </div><!-- main-layout close -->
+    </div>
+
+    <script>
+    async function submitReview(expId) {
+        const comment = prompt('复核意见（可选）：');
+        if (comment === null) return;
+        try {
+            const r = await fetch('/api/review/submit', {
+                method:'POST', headers:{'Content-Type':'application/json'},
+                body: JSON.stringify({experiment_id: expId, comment: comment})
+            });
+            const d = await r.json();
+            if(d.success) { alert(d.message); location.reload(); }
+            else alert('复核失败: '+d.message);
+        } catch(e) { alert('操作失败: '+e.message); }
+    }
+
+    async function archiveReview(expId) {
+        if (!confirm('确认将该实验归档到数据库？归档后将无法修改。')) return;
+        try {
+            const r = await fetch('/api/review/archive', {
+                method:'POST', headers:{'Content-Type':'application/json'},
+                body: JSON.stringify({experiment_id: expId})
+            });
+            const d = await r.json();
+            if(d.success) { alert(d.message); location.reload(); }
+            else alert('归档失败: '+d.message);
+        } catch(e) { alert('操作失败: '+e.message); }
+    }
+
+    async function rejectReview(expId) {
+        const comment = prompt('退回原因（必填）：');
+        if (comment === null) return;
+        if (!comment.trim()) { alert('请填写退回原因'); return; }
+        if (!confirm('确认退回该实验？退回后需重新校核。')) return;
+        try {
+            const r = await fetch('/api/review/reject', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({experiment_id: expId, comment: comment})
+            });
+            const d = await r.json();
+            if (d.success) { alert(d.message); location.reload(); }
+            else alert('退回失败: ' + (d.message || '未知错误'));
+        } catch(e) { alert('操作失败: ' + e.message); }
+    }
+    </script>
+{% include 'network_panel.html' %}
+{% include 'qr_modal.html' %}
+</body>
+</html>

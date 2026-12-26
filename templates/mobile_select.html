@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<!-- Copyright (c) 2026 qiumaimai - Licensed under the MIT License. See the LICENSE file. -->
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>嗅辨师 - 选择实验</title>
+    <style>
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Microsoft YaHei", sans-serif;
+            background: #f5f5f5;
+            min-height: 100vh;
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+        .mobile-header {
+            background: linear-gradient(135deg, #0078D4, #005A9E);
+            color: #fff;
+            padding: 16px 20px;
+            padding-top: calc(16px + env(safe-area-inset-top));
+        }
+        .mobile-header h1 {
+            font-size: 18px;
+            font-weight: 600;
+        }
+        .mobile-header .subtitle {
+            font-size: 12px;
+            opacity: 0.85;
+            margin-top: 4px;
+        }
+        .user-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 20px;
+            background: #fff;
+            border-bottom: 1px solid #e0e0e0;
+        }
+        .user-bar .user-name {
+            font-size: 15px;
+            font-weight: 500;
+        }
+        .experiment-list {
+            padding: 12px;
+        }
+        .exp-card {
+            background: #fff;
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 12px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+            cursor: pointer;
+            transition: transform 0.15s;
+        }
+        .exp-card:active { transform: scale(0.98); }
+        .exp-card .exp-code {
+            font-size: 16px;
+            font-weight: 600;
+            color: #0078D4;
+        }
+        .exp-card .exp-info {
+            font-size: 12px;
+            color: #999;
+            margin-top: 4px;
+        }
+        .exp-card .exp-status {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 8px;
+            font-size: 11px;
+            margin-top: 8px;
+        }
+        .status-sniffing { background: #E8F4FD; color: #0078D4; }
+        .status-pairing { background: #FFF4CE; color: #CA5010; }
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #999;
+        }
+        .logout-btn {
+            background: none;
+            border: 1px solid rgba(255,255,255,0.5);
+            color: #fff;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            cursor: pointer;
+        }
+        .exp-card .exp-code.threshold {
+            color: #7c3aed;
+            border-left: 4px solid #7c3aed;
+            padding-left: 8px;
+        }
+        .mobile-net-banner {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 6px 14px; background: #f8f9fa;
+            border-bottom: 1px solid #e0e0e0; font-size: 12px; cursor: pointer;
+        }
+        .mobile-net-banner .banner-mode {
+            display: flex; align-items: center; gap: 6px;
+            font-weight: 500; color: #555;
+        }
+        .mobile-net-banner .banner-dot {
+            width: 7px; height: 7px; border-radius: 50%;
+        }
+        .mobile-net-banner .banner-dot.lan { background: #0078D4; }
+        .mobile-net-banner .banner-dot.ap { background: #CA5010; }
+        .mobile-net-banner .banner-switch {
+            padding: 3px 10px; border-radius: 12px;
+            border: 1px solid #d0d0d0; background: #fff;
+            font-size: 11px; cursor: pointer; color: #555;
+        }
+    </style>
+</head>
+<body>
+    <div class="mobile-header">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div>
+                <h1>嗅辨实验</h1>
+                <div class="subtitle">HJ 1262-2022 三点比较式臭袋法</div>
+            </div>
+            <a href="/logout" class="logout-btn">退出</a>
+        </div>
+    </div>
+
+    <!-- 网络模式横幅 - 仅管理员可见 -->
+    {% if session.get('role') != 'sniffer' %}
+    <div class="mobile-net-banner" id="mobileNetBanner" onclick="openQR()">
+        <div class="banner-mode">
+            <span class="banner-dot lan" id="bannerDot"></span>
+            <span id="bannerText">检测中...</span>
+        </div>
+        <button class="banner-switch" id="bannerSwitchBtn" onclick="event.stopPropagation();openQR();">切换模式</button>
+    </div>
+    {% endif %}
+
+    <div class="user-bar">
+        <span class="user-name"> {{ session.get('sniffer_name', session.get('display_name', '嗅辨师')) }}</span>
+        <span style="font-size:12px; color:#0078D4;">嗅辨师</span>
+    </div>
+
+    <!-- 嗅觉考核板块 -->
+    {% if pending_tests %}
+    <div style="padding:12px 12px 0;">
+        <div style="font-size:14px;font-weight:600;color:#CA5010;margin-bottom:8px;"> 上岗证考核</div>
+    </div>
+    <div class="experiment-list" style="padding-top:0;">
+        {% for t in pending_tests %}
+        <div class="exp-card" onclick="location.href='/mobile/test/{{ t.id }}'" style="border-left:4px solid #CA5010;">
+            <div class="exp-code">第 {{ t.test_round }} 次考核</div>
+            <div class="exp-info">
+                {{ t.test_date }} · 
+                {% if t.phase == 'config' %}待配置{% elif t.phase == 'testing' %}待答题{% else %}已完成{% endif %}
+            </div>
+            <span class="exp-status" style="background:{% if t.phase=='testing' %}#FFF4CE;color:#CA5010;{% elif t.phase=='config' %}#F3F2F1;color:#A19F9D;{% else %}#DFF6DD;color:#10893E;{% endif %}">
+                {% if t.phase == 'config' %}待配置{% elif t.phase == 'testing' %}待答题{% elif t.passed %} 已通过{% else %}已结束{% endif %}
+            </span>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- 新嗅辨资料登记板块（B.3 嗅辨阈值测定 - init/maintain） -->
+    {% if cert_exps %}
+    <div style="padding:12px 12px 0;">
+        <div style="font-size:14px;font-weight:600;color:#7c3aed;margin-bottom:8px;"> 新嗅辨资料登记</div>
+    </div>
+    <div class="experiment-list" style="padding-top:0;">
+        {% for te in cert_exps %}
+        <div class="exp-card" onclick="location.href='/threshold/sniff/{{ te.id }}?type={{ te.experiment_type }}'" style="border-left:4px solid #7c3aed;">
+            <div class="exp-code threshold">
+                嗅辨阈值测定 #{{ te.id }}
+            </div>
+            <div class="exp-info">
+                固定污染源模式 · 10X/30X/100X · {{ te.created_at or '' }}
+            </div>
+            <span class="exp-status status-sniffing" style="background:#E8F4FD;color:#7C3AED;">
+                待嗅辨
+            </span>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- 嗅辨员选取实验板块（B.4 嗅觉灵敏度判定） -->
+    {% if select_exps %}
+    <div style="padding:12px 12px 0;">
+        <div style="font-size:14px;font-weight:600;color:#CA5010;margin-bottom:8px;"> 嗅辨员选取实验</div>
+    </div>
+    <div class="experiment-list" style="padding-top:0;">
+        {% for te in select_exps %}
+        <div class="exp-card" onclick="location.href='/threshold/sniff/{{ te.id }}?type={{ te.experiment_type }}'" style="border-left:4px solid #CA5010;">
+            <div class="exp-code" style="font-size:16px;font-weight:600;color:#CA5010;">
+                选取实验 #{{ te.id }}
+            </div>
+            <div class="exp-info">
+                固定污染源模式 · B.4嗅觉灵敏度判定 · {{ te.created_at or '' }}
+            </div>
+            <span class="exp-status status-sniffing" style="background:#FFF4CE;color:#CA5010;">
+                待嗅辨
+            </span>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- 实验板块 -->
+    <div style="padding:12px 12px 0;">
+        <div style="font-size:14px;font-weight:600;color:#0078D4;margin-bottom:8px;"> 嗅辨实验</div>
+    </div>
+    <div class="experiment-list" style="padding-top:0;">
+        {% if experiments %}
+            {% for exp in experiments %}
+            <div class="exp-card" onclick="location.href='/mobile/experiment/{{ exp.id }}'">
+                <div class="exp-code">{{ exp.sample_code }}</div>
+                <div class="exp-info">
+                    {{ exp.sample_name or '未命名' }} · 
+                    {{ {'ambient':'环境空气','fugitive':'无组织排放','stationary':'固定污染源'}.get(exp.sample_type, '') }}
+                </div>
+                <span class="exp-status {% if exp.status == 'sniffing' %}status-sniffing{% else %}status-pairing{% endif %}">
+                    {{ '嗅辨中' if exp.status == 'sniffing' else '配气中' }}
+                </span>
+            </div>
+            {% endfor %}
+        {% else %}
+            <div class="empty-state">
+                <div style="font-size:48px; margin-bottom:12px;"></div>
+                <div>暂无进行中的实验</div>
+                <div style="font-size:12px; margin-top:8px;">请联系配气师创建实验</div>
+            </div>
+        {% endif %}
+    </div>
+
+{% if session.get('role') != 'sniffer' %}{% include 'qr_modal.html' %}{% endif %}
+
+<script>
+// ===== 移动端网络横幅更新 =====
+(function() {
+    function updateMobileBanner() {
+        fetch('/api/network/status')
+            .then(function(r) { return r.json(); })
+            .then(function(d) {
+                var dot = document.getElementById('bannerDot');
+                var text = document.getElementById('bannerText');
+                if (!dot || !text) return;
+                if (d.mode === 'ap') {
+                    dot.className = 'banner-dot ap';
+                    text.textContent = 'AP 热点模式' + (d.hotspot && d.hotspot.active ? ' · ' + (d.hotspot.ssid || '运行中') : ' · 未启动');
+                } else {
+                    dot.className = 'banner-dot lan';
+                    text.textContent = 'LAN 局域网模式 · ' + (d.lan_ip || '--');
+                }
+            })
+            .catch(function() {
+                var dot = document.getElementById('bannerDot');
+                if (dot) dot.className = 'banner-dot';
+                var text = document.getElementById('bannerText');
+                if (text) text.textContent = '网络异常';
+            });
+    }
+    document.addEventListener('DOMContentLoaded', function() {
+        updateMobileBanner();
+        setInterval(updateMobileBanner, 30000);
+    });
+})();
+</script>
+</body>
+<script>
+    // 自动检测是否有新的阈值实验/选取实验推送到手机，有则自动刷新
+    let mobilePollTimer = null;
+    let lastExpIds = '{{ (cert_exps + select_exps) | map(attribute="id") | join(",") if (cert_exps or select_exps) else "" }}';
+
+    function startMobilePolling() {
+        mobilePollTimer = setInterval(async () => {
+            try {
+                const resp = await fetch('/api/threshold/mobile/exps');
+                const data = await resp.json();
+                if (data.success && data.data) {
+                    const currentIds = (data.data || []).map(e => e.id).join(',');
+                    // 有新实验或实验数量变化时自动刷新
+                    if (currentIds !== lastExpIds || 
+                        (data.data.length > 0 && lastExpIds === '')) {
+                        window.location.reload();
+                    }
+                }
+            } catch(e) { /* 忽略网络错误 */ }
+        }, 5000); // 每5秒检查一次
+    }
+
+    // 页面加载后启动轮询
+    document.addEventListener('DOMContentLoaded', () => {
+        startMobilePolling();
+    });
+
+    // 页面离开前清理定时器
+    window.addEventListener('beforeunload', () => {
+        if (mobilePollTimer) clearInterval(mobilePollTimer);
+    });
+</script>
+</html>

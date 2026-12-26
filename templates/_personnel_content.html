@@ -1,0 +1,322 @@
+<!-- Copyright (c) 2026 qiumaimai - Licensed under the MIT License. See the LICENSE file. -->
+<!-- 嗅辨资料库共享内容 -->
+<script src="/static/js/personnel.js?v=20260604"></script>
+<style>
+    .reg-sniffer-btn {
+        display: inline-flex; align-items: center; justify-content: center;
+        padding: 8px 18px; border: 1px solid var(--gray-300);
+        border-radius: 20px; font-size: 14px; font-weight: 500;
+        cursor: pointer; transition: all 0.2s;
+        background: #fff; color: var(--gray-700);
+        user-select: none;
+    }
+    .reg-sniffer-btn:hover {
+        border-color: var(--primary); color: var(--primary);
+        background: var(--primary-light);
+    }
+    .reg-sniffer-btn.active {
+        background: var(--primary); color: #fff;
+        border-color: var(--primary); font-weight: 600;
+    }
+</style>
+
+<!-- 子面板导航 -->
+<div class="sub-panel-tabs">
+    <button class="sub-tab active" data-panel="register" onclick="switchPanel('register')"> 新嗅辨资料登记</button>
+    <button class="sub-tab" data-panel="select" onclick="switchPanel('select')"> 嗅辨员选取实验</button>
+</div>
+
+<!-- Panel 1: 新嗅辨资料登记 — HJ 1262 附录B.3 嗅辨阈值测定（逐步配置） -->
+<div class="sub-panel" id="panel-register">
+    <div class="card" style="padding:24px;">
+        <h3 style="margin-top:0;"> 新嗅辨资料登记 — HJ 1262 附录B.3 嗅辨阈值测定</h3>
+        <p style="color:var(--gray-500);font-size:13px;margin-bottom:20px;">
+            参照固定污染源模式（10X → 30X → 100X → 300X → 1000X → 3000X → 10000X → 30000X → 100000X）。<br>
+            每人完成3日、每日3次实验。答对进入下一梯度，答错自动终止。配气师逐步配置每个稀释梯度的袋号。<br>
+            阈值计算：Xi = (lg a₁ + lg a₂) / 2
+        </p>
+
+        <!-- ===== 上方：选择实验员 ===== -->
+        <div style="background:var(--gray-50);border-radius:8px;padding:16px;margin-bottom:20px;">
+            <div style="display:flex;gap:12px;align-items:center;margin-bottom:10px;">
+                <label class="form-label" style="margin:0;">选择已获上岗证的嗅辨员</label>
+                <button class="btn btn-outline btn-sm" onclick="loadCertifiedSnifferList()"> 刷新列表</button>
+                <span style="font-size:12px;color:var(--gray-400);">当前月份：<strong id="register-current-month">--</strong></span>
+            </div>
+            <div id="register-sniffer-grid" style="display:flex;flex-wrap:wrap;gap:8px;">
+                <span style="padding:12px;color:var(--gray-400);font-size:13px;">加载中...</span>
+            </div>
+            <!-- 状态图例 -->
+            <div id="register-sniffer-legend" style="display:none;margin-top:12px;padding:8px 12px;background:#f8f9ff;border-radius:8px;font-size:12px;flex-wrap:wrap;gap:8px 16px;align-items:center;">
+                <span style="font-weight:600;color:#555;">图例：</span>
+                <span style="display:inline-flex;align-items:center;gap:4px;"><span style="display:inline-block;width:14px;height:14px;border-radius:4px;background:#e5e7eb;border:1px solid #d1d5db;"></span> 未上岗证授权</span>
+                <span style="display:inline-flex;align-items:center;gap:4px;"><span style="display:inline-block;width:14px;height:14px;border-radius:4px;background:#fee2e2;border:1px solid #fca5a5;"></span> 未初次登记</span>
+                <span style="display:inline-flex;align-items:center;gap:4px;"><span style="display:inline-block;width:14px;height:14px;border-radius:4px;background:#fef9c3;border:1px solid #fde047;"></span> 未当月管理</span>
+                <span style="display:inline-flex;align-items:center;gap:4px;"><span style="display:inline-block;width:14px;height:14px;border-radius:4px;background:#dcfce7;border:1px solid #86efac;"></span> 已完成维护</span>
+            </div>
+        </div>
+
+        <!-- ===== 中间：配置实验（逐步模式） ===== -->
+        <div id="register-config-area" style="display:none;background:var(--gray-50);border-radius:8px;padding:16px;margin-bottom:20px;">
+            <h4 style="margin:0 0 12px 0;font-size:14px;font-weight:600;"> 配置当前实验</h4>
+
+            <!-- 状态：月初未开始 / 等待配置 / 等待作答 -->
+            <div id="register-config-status"></div>
+
+            <!-- 开始新实验区域（初始登记） -->
+            <div id="register-start-exp-area" style="display:none;">
+                <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+                    <span style="font-size:13px;color:var(--gray-600);">尚无进行中的实验，选择要开展的实验轮次：</span>
+                    <select id="register-start-day" style="padding:8px 12px;border:1px solid var(--gray-300);border-radius:6px;font-size:14px;">
+                        <option value="1">第1天</option><option value="2">第2天</option><option value="3">第3天</option>
+                    </select>
+                    <select id="register-start-expnum" style="padding:8px 12px;border:1px solid var(--gray-300);border-radius:6px;font-size:14px;">
+                        <option value="1">第1次</option><option value="2">第2次</option><option value="3">第3次</option>
+                    </select>
+                    <button class="btn btn-primary" onclick="startNewExperiment()"> 开始实验</button>
+                </div>
+            </div>
+
+            <!-- 开始新实验区域（日常管理） -->
+            <div id="register-start-maintain-area" style="display:none;">
+                <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+                    <span style="background:#cce5ff;color:#004085;padding:3px 10px;border-radius:12px;font-size:12px;font-weight:600;"> 日常管理</span>
+                    <span style="font-size:13px;color:var(--gray-600);">当月已维护 <strong id="reg-maintain-done">0</strong> 次，新建第</span>
+                    <select id="register-maintain-expnum" style="padding:8px 12px;border:1px solid var(--gray-300);border-radius:6px;font-size:14px;">
+                        <option value="1">1</option><option value="2">2</option><option value="3">3</option>
+                    </select>
+                    <span style="font-size:13px;color:var(--gray-600);">次实验</span>
+                    <button class="btn btn-primary" onclick="startMaintainExperiment()"> 开始实验</button>
+                </div>
+            </div>
+
+            <!-- 日常管理完成提示 + 再次维护按钮 -->
+            <div id="register-maintain-all-done-area" style="display:none;">
+                <div style="background:#fff3cd;padding:16px;border-radius:8px;border:1px solid #ffc107;text-align:center;">
+                    <div style="font-size:14px;font-weight:600;color:#856404;margin-bottom:10px;"> 当月已完成维护（3次）</div>
+                    <button class="btn btn-warning" onclick="confirmAdditionalMaintain()" style="background:#ffc107;color:#333;border:none;padding:8px 24px;font-size:14px;font-weight:600;border-radius:6px;cursor:pointer;">
+                         再次进行日常管理
+                    </button>
+                    <div style="font-size:11px;color:#856404;margin-top:6px;">不会覆盖当月已完成的维护数据</div>
+                </div>
+            </div>
+
+            <!-- 确认弹窗 -->
+            <div id="confirm-additional-maintain-dialog" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.4);z-index:9999;align-items:center;justify-content:center;">
+                <div style="background:#fff;border-radius:12px;padding:24px 32px;max-width:420px;width:90%;box-shadow:0 8px 32px rgba(0,0,0,0.2);text-align:center;">
+                    <div style="font-size:40px;margin-bottom:12px;"></div>
+                    <div style="font-size:16px;font-weight:600;color:#333;margin-bottom:8px;">确认再次进行日常管理？</div>
+                    <div style="font-size:13px;color:#666;margin-bottom:8px;">当月已完成的维护数据不会被覆盖</div>
+                    <div style="font-size:13px;color:#666;margin-bottom:20px;">将开启新一轮日常管理（第1次至第3次）</div>
+                    <div style="display:flex;gap:12px;justify-content:center;">
+                        <button onclick="closeAdditionalMaintainDialog()" style="padding:8px 24px;border:1px solid #ccc;border-radius:6px;background:#fff;color:#666;font-size:14px;cursor:pointer;">取消</button>
+                        <button onclick="startAdditionalMaintain()" style="padding:8px 24px;border:none;border-radius:6px;background:#ffc107;color:#333;font-size:14px;font-weight:600;cursor:pointer;">确认开始</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 待配置梯度区域 -->
+            <div id="register-configure-dilution-area" style="display:none;">
+                <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;">
+                    <div style="text-align:center;">
+                        <div style="font-size:28px;font-weight:700;color:#7c3aed;" id="reg-current-dilution-display">10倍</div>
+                        <div style="font-size:11px;color:var(--gray-400);">当前待配置梯度</div>
+                    </div>
+                    <div style="display:flex;gap:12px;align-items:center;">
+                        <span style="font-size:13px;color:var(--gray-600);">有臭气的袋：</span>
+                        <label style="cursor:pointer;padding:8px 16px;border:2px solid var(--gray-300);border-radius:8px;display:flex;align-items:center;gap:4px;">
+                            <input type="radio" name="reg-bag" value="A" checked> A 袋
+                        </label>
+                        <label style="cursor:pointer;padding:8px 16px;border:2px solid var(--gray-300);border-radius:8px;display:flex;align-items:center;gap:4px;">
+                            <input type="radio" name="reg-bag" value="B"> B 袋
+                        </label>
+                        <label style="cursor:pointer;padding:8px 16px;border:2px solid var(--gray-300);border-radius:8px;display:flex;align-items:center;gap:4px;">
+                            <input type="radio" name="reg-bag" value="C"> C 袋
+                        </label>
+                        <button class="btn btn-primary" onclick="configureAndPush()" id="reg-config-push-btn"> 配置并推送</button>
+                        <button class="btn btn-outline btn-sm" onclick="randomSingleBag()"> 随机</button>
+                    </div>
+                </div>
+                <div id="reg-config-error" style="margin-top:8px;color:var(--red-600);font-size:13px;"></div>
+            </div>
+
+            <!-- 等待嗅辨员作答区域 -->
+            <div id="register-waiting-answer-area" style="display:none;">
+                <div style="display:flex;align-items:center;gap:8px;padding:12px;background:#fff3cd;border-radius:8px;">
+                    <span style="font-size:20px;"></span>
+                    <div>
+                        <div style="font-size:13px;font-weight:600;color:#856404;" id="reg-waiting-text">等待嗅辨员回答...</div>
+                        <div style="font-size:11px;color:#856404;opacity:0.8;">嗅辨员作答后请点击刷新查看结果</div>
+                    </div>
+                    <button class="btn btn-outline btn-sm" style="margin-left:auto;" onclick="refreshConfigStatus()"> 刷新状态</button>
+                </div>
+            </div>
+
+            <!-- 实验完成结果 -->
+            <div id="register-exp-result-area" style="display:none;">
+                <div id="reg-result-content"></div>
+            </div>
+
+            <!-- 进度条 -->
+            <div id="register-dilution-progress" style="margin-top:12px;display:none;">
+                <div style="font-size:11px;color:var(--gray-400);margin-bottom:4px;">稀释梯度进度</div>
+                <div id="reg-progress-dots" style="display:flex;gap:4px;flex-wrap:wrap;"></div>
+            </div>
+        </div>
+
+        <!-- ===== 下方：该嗅辨员的全部实验记录 ===== -->
+        <div id="register-experiment-history" style="display:none;">
+            <h4 style="margin:0 0 12px 0;font-size:14px;font-weight:600;"> 该嗅辨员全部实验记录</h4>
+            <div style="overflow-x:auto;">
+                <table class="table-sm" style="width:100%;min-width:700px;">
+                    <thead>
+                        <tr>
+                            <th>日期</th>
+                            <th>月份</th>
+                            <th>类型</th>
+                            <th>次数</th>
+                            <th>状态</th>
+                            <th>终点倍数</th>
+                            <th>嗅辨阈值 Xi</th>
+                            <th>创建时间</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="register-exp-tbody">
+                        <tr><td colspan="9" style="text-align:center;color:var(--gray-400);padding:16px;">请先选择嗅辨员</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div id="register-exp-summary" style="margin-top:8px;font-size:12px;color:var(--gray-500);"></div>
+        </div>
+    </div>
+
+    <!-- 实验详情弹窗（阈值测定） -->
+    <div id="exp-detail-modal" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);z-index:2000;align-items:center;justify-content:center;overflow-y:auto;">
+        <div style="background:#fff;border-radius:16px;padding:24px;max-width:700px;width:95%;margin:20px auto;max-height:90vh;overflow-y:auto;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+                <h3 style="margin:0;font-size:16px;"> 实验详情</h3>
+                <button onclick="closeExpDetailModal()" style="background:none;border:none;font-size:24px;cursor:pointer;color:#999;">&times;</button>
+            </div>
+            <div id="exp-detail-body" style="font-size:13px;"></div>
+        </div>
+    </div>
+</div>
+
+<!-- Panel 3: 嗅辨员选取实验 — 1次实验 + B.4 评估 -->
+<div class="sub-panel" id="panel-select">
+    <div class="card" style="padding:24px;">
+        <h3 style="margin-top:0;"> 嗅辨员选取实验 — HJ 1262 附录B.4 嗅觉灵敏度判定</h3>
+        <p style="color:var(--gray-500);font-size:13px;margin-bottom:20px;">
+            进行一次完整的嗅辨阈值实验（10X → 100000X 共9个稀释梯度），得到嗅辨阈值Xi。<br>
+            结合该嗅辨员在<strong>新嗅辨资料登记</strong>中的最近9次实验记录（共10个Xi值），<br>
+            按 HJ 1262 附录B.4 公式进行统计分析：μ = ΣXi/n，σ = √(Σ(Xi-μ)²/(n-1))，10^σ ≤ 2.3 判定合格。
+        </p>
+
+        <!-- ===== 上方：选择实验员 ===== -->
+        <div style="background:var(--gray-50);border-radius:8px;padding:16px;margin-bottom:20px;">
+            <div style="display:flex;gap:12px;align-items:center;margin-bottom:10px;">
+                <label class="form-label" style="margin:0;">选择已获上岗证的嗅辨员</label>
+                <button class="btn btn-outline btn-sm" onclick="loadSelectSnifferList()"> 刷新列表</button>
+            </div>
+            <div id="select-sniffer-grid" style="display:flex;flex-wrap:wrap;gap:8px;">
+                <span style="padding:12px;color:var(--gray-400);font-size:13px;">加载中...</span>
+            </div>
+        </div>
+
+        <!-- ===== 中间：配置实验 ===== -->
+        <div id="select-config-area" style="display:none;background:var(--gray-50);border-radius:8px;padding:16px;margin-bottom:20px;">
+            <h4 style="margin:0 0 12px 0;font-size:14px;font-weight:600;"> 进行选取实验</h4>
+
+            <!-- 状态信息 -->
+            <div id="select-config-status"></div>
+
+            <!-- 开始新实验 -->
+            <div id="select-start-exp-area" style="display:none;">
+                <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+                    <span style="font-size:13px;color:var(--gray-600);">开始一次完整的嗅辨阈值测定实验：</span>
+                    <button class="btn btn-primary" onclick="selectStartExperiment()"> 开始选取实验（1次）</button>
+                </div>
+            </div>
+
+            <!-- 待配置梯度 -->
+            <div id="select-configure-dilution-area" style="display:none;">
+                <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;">
+                    <div style="text-align:center;">
+                        <div style="font-size:28px;font-weight:700;color:#7c3aed;" id="select-current-dilution-display">10倍</div>
+                        <div style="font-size:11px;color:var(--gray-400);">当前待配置梯度</div>
+                    </div>
+                    <div style="display:flex;gap:12px;align-items:center;">
+                        <span style="font-size:13px;color:var(--gray-600);">有臭气的袋：</span>
+                        <label style="cursor:pointer;padding:8px 16px;border:2px solid var(--gray-300);border-radius:8px;display:flex;align-items:center;gap:4px;">
+                            <input type="radio" name="select-bag" value="A" checked> A 袋
+                        </label>
+                        <label style="cursor:pointer;padding:8px 16px;border:2px solid var(--gray-300);border-radius:8px;display:flex;align-items:center;gap:4px;">
+                            <input type="radio" name="select-bag" value="B"> B 袋
+                        </label>
+                        <label style="cursor:pointer;padding:8px 16px;border:2px solid var(--gray-300);border-radius:8px;display:flex;align-items:center;gap:4px;">
+                            <input type="radio" name="select-bag" value="C"> C 袋
+                        </label>
+                        <button class="btn btn-primary" onclick="selectConfigureAndPush()" id="select-config-push-btn"> 配置并推送</button>
+                        <button class="btn btn-outline btn-sm" onclick="selectRandomBag()"> 随机</button>
+                    </div>
+                </div>
+                <div id="select-config-error" style="margin-top:8px;color:var(--red-600);font-size:13px;"></div>
+            </div>
+
+            <!-- 等待作答 -->
+            <div id="select-waiting-answer-area" style="display:none;">
+                <div style="display:flex;align-items:center;gap:8px;padding:12px;background:#fff3cd;border-radius:8px;">
+                    <span style="font-size:20px;"></span>
+                    <div>
+                        <div style="font-size:13px;font-weight:600;color:#856404;" id="select-waiting-text">等待嗅辨员回答...</div>
+                        <div style="font-size:11px;color:#856404;opacity:0.8;">嗅辨员作答后请点击刷新查看结果</div>
+                    </div>
+                    <button class="btn btn-outline btn-sm" style="margin-left:auto;" onclick="selectRefreshStatus()"> 刷新状态</button>
+                </div>
+            </div>
+
+            <!-- 实验完成结果 + B4评估 -->
+            <div id="select-exp-result-area" style="display:none;">
+                <div id="select-result-content"></div>
+                <div id="select-b4-result-area" style="margin-top:12px;"></div>
+            </div>
+
+            <!-- 稀释梯度进度 -->
+            <div id="select-dilution-progress" style="margin-top:12px;display:none;">
+                <div style="font-size:11px;color:var(--gray-400);margin-bottom:4px;">稀释梯度进度</div>
+                <div id="select-progress-dots" style="display:flex;gap:4px;flex-wrap:wrap;"></div>
+            </div>
+        </div>
+
+        <!-- ===== 下方：B.4 判定记录列表 ===== -->
+        <div id="select-b4-records-area" style="display:none;">
+            <h4 style="margin:0 0 12px 0;font-size:14px;font-weight:600;"> B.4 嗅觉灵敏度判定记录</h4>
+            <div style="overflow-x:auto;">
+                <table class="table-sm" style="width:100%;min-width:700px;">
+                    <thead>
+                        <tr><th>记录时间</th><th>Xi数量</th><th>Xi值列表</th><th>均值 μ</th><th>标准差 σ</th><th>10^σ</th><th>判定结果</th><th>操作</th></tr>
+                    </thead>
+                    <tbody id="select-b4-records-tbody">
+                        <tr><td colspan="8" style="text-align:center;color:var(--gray-400);padding:16px;">请先选择嗅辨员</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div id="select-b4-records-summary" style="margin-top:8px;font-size:12px;color:var(--gray-500);"></div>
+            <div style="margin-top:8px;padding:8px 12px;background:#f5f0ff;border:1px solid #ddd6fe;border-radius:6px;color:#6d28d9;font-size:11px;">
+                Xi值列表中每个<span style="color:#7c3aed;font-weight:700;border-bottom:2px solid #7c3aed;">紫色加下划线</span>的数字 = <span style="font-weight:600;">嗅辨员选取实验个人嗅觉阈值</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- B.4 判定详情弹窗 -->
+<div id="b4-detail-modal" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.5);z-index:10000;justify-content:center;align-items:center;">
+    <div style="background:white;border-radius:12px;max-width:750px;width:90%;max-height:85vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,0.3);">
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--gray-200);">
+            <span style="font-size:16px;font-weight:700;"> B.4 嗅觉灵敏度判定详情</span>
+            <button onclick="closeB4DetailModal()" style="background:none;border:none;font-size:20px;cursor:pointer;color:var(--gray-500);">&times;</button>
+        </div>
+        <div id="b4-detail-body" style="padding:20px;"></div>
+    </div>
+</div>

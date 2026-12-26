@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<!-- Copyright (c) 2026 qiumaimai - Licensed under the MIT License. See the LICENSE file. -->
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>{% if exp_type == 'select' %}嗅辨员选取实验{% else %}嗅辨阈值测定{% endif %} - HJ 1262</title>
+    <style>
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Microsoft YaHei", sans-serif;
+            background: #FAF9F8;
+            min-height: 100vh;
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+        .header {
+            background: linear-gradient(135deg, #7c3aed, #5b21b6);
+            color: #fff;
+            padding: 12px 16px;
+            padding-top: calc(12px + env(safe-area-inset-top));
+            text-align: center;
+        }
+        .header .title { font-size: 16px; font-weight: 600; }
+        .header .subtitle { font-size: 12px; opacity: 0.85; margin-top: 4px; }
+        .header .dilution-number {
+            font-size: 42px; font-weight: 700; margin: 8px 0;
+            font-variant-numeric: tabular-nums;
+        }
+        .header .dilution-label { font-size: 13px; opacity: 0.85; }
+        .main-content {
+            padding: 16px;
+            max-width: 480px;
+            margin: 0 auto;
+        }
+        .instruction {
+            background: #fff;
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 16px;
+            text-align: center;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+        .instruction .icon { font-size: 36px; margin-bottom: 8px; }
+        .instruction .text { font-size: 15px; font-weight: 500; color: #333; }
+        .instruction .hint { font-size: 12px; color: #999; margin-top: 4px; }
+        .bag-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+        .bag-card {
+            background: #fff;
+            border: 3px solid #e0e0e0;
+            border-radius: 16px;
+            padding: 28px 12px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        .bag-card:active { transform: scale(0.95); }
+        .bag-card.selected {
+            border-color: #7c3aed;
+            background: #ede9fe;
+            box-shadow: 0 0 0 4px rgba(124,58,237,0.2);
+        }
+        .bag-card .bag-letter {
+            font-size: 52px;
+            font-weight: 700;
+            color: #7c3aed;
+        }
+        .bag-card .bag-label { font-size: 13px; color: #666; margin-top: 4px; }
+        .bag-card.selected .bag-letter { color: #5b21b6; }
+        .submit-btn {
+            width: 100%;
+            padding: 16px;
+            background: linear-gradient(135deg, #7c3aed, #5b21b6);
+            color: #fff;
+            border: none;
+            border-radius: 12px;
+            font-size: 17px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 4px 12px rgba(124,58,237,0.3);
+        }
+        .submit-btn:active { transform: scale(0.98); }
+        .submit-btn:disabled {
+            background: #ccc;
+            box-shadow: none;
+            cursor: not-allowed;
+        }
+
+        /* 进度 */
+        .progress-section {
+            background: #fff;
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 16px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+        .progress-bar-bg {
+            height: 6px;
+            background: #e8e8e8;
+            border-radius: 3px;
+            margin: 8px 0;
+            overflow: hidden;
+        }
+        .progress-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #7c3aed, #a78bfa);
+            border-radius: 3px;
+            transition: width 0.5s;
+        }
+        .progress-info {
+            display: flex;
+            justify-content: space-between;
+            font-size: 13px;
+            color: #666;
+        }
+        .dilution-list {
+            display: flex;
+            gap: 6px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        .dilution-dot {
+            width: 38px; height: 38px;
+            border-radius: 50%;
+            background: #e8e8e8;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 10px; font-weight: 600; color: #999;
+            border: 2px solid #e0e0e0;
+            flex-direction: column;
+            line-height: 1.2;
+        }
+        .dilution-dot .dnum { font-size: 10px; }
+        .dilution-dot .dunit { font-size: 8px; color: #aaa; }
+        .dilution-dot.done-correct {
+            background: #DFF6DD; border-color: #10893E; color: #10893E;
+        }
+        .dilution-dot.done-correct .dunit { color: #10893E; }
+        .dilution-dot.done-wrong {
+            background: #FDE7E9; border-color: #dc3545; color: #C42B1C;
+        }
+        .dilution-dot.done-wrong .dunit { color: #C42B1C; }
+        .dilution-dot.current {
+            background: #ede9fe; border-color: #7c3aed; color: #5b21b6;
+            box-shadow: 0 0 0 3px rgba(124,58,237,0.25);
+            animation: pulse 1.5s infinite;
+        }
+        .dilution-dot.current .dunit { color: #5b21b6; }
+        @keyframes pulse {
+            0%, 100% { box-shadow: 0 0 0 3px rgba(124,58,237,0.25); }
+            50% { box-shadow: 0 0 0 8px rgba(124,58,237,0.1); }
+        }
+
+        /* 完成状态 */
+        .completed-state {
+            text-align: center;
+            padding: 32px 20px;
+        }
+        .completed-state .check-icon { font-size: 64px; margin-bottom: 16px; }
+        .completed-state .result-title { font-size: 20px; font-weight: 700; color: #333; margin-bottom: 8px; }
+        .completed-state .result-value {
+            font-size: 36px; font-weight: 700; color: #7c3aed; margin-bottom: 4px;
+        }
+        .completed-state .result-unit { font-size: 13px; color: #999; }
+        .completed-state .result-formula { font-size: 13px; color: #666; margin: 12px 0; line-height: 1.8; }
+
+        .back-link {
+            text-align: center; margin-top: 16px;
+        }
+        .back-link a {
+            color: #999; text-decoration: none; font-size: 13px;
+        }
+        .btn-back {
+            display: inline-block;
+            padding: 12px 32px;
+            background: #7c3aed;
+            color: #fff;
+            border: none;
+            border-radius: 10px;
+            font-size: 15px;
+            font-weight: 500;
+            cursor: pointer;
+            text-decoration: none;
+            margin-top: 12px;
+        }
+
+        /* 结果反馈弹窗 */
+        .feedback-overlay {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.6); z-index: 1000;
+            display: flex; align-items: center; justify-content: center;
+            animation: fadeIn 0.3s;
+        }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        .feedback-card {
+            background: #fff; border-radius: 20px; padding: 32px 24px;
+            text-align: center; max-width: 340px; width: 90%;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            animation: scaleIn 0.3s;
+        }
+        @keyframes scaleIn { from { transform: scale(0.8); } to { transform: scale(1); } }
+        .feedback-card .fb-icon { font-size: 56px; margin-bottom: 12px; }
+        .feedback-card .fb-text { font-size: 18px; font-weight: 600; margin-bottom: 8px; }
+        .feedback-card .fb-detail { font-size: 13px; color: #999; margin-bottom: 20px; }
+        .feedback-card .fb-btn {
+            padding: 12px 40px; border: none; border-radius: 10px;
+            font-size: 16px; font-weight: 600; cursor: pointer;
+        }
+        .feedback-card .fb-btn-correct { background: #10893E; color: #fff; }
+        .feedback-card .fb-btn-wrong { background: #dc3545; color: #fff; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="title">{% if exp_type == 'select' %}嗅辨员选取实验{% else %}嗅辨阈值测定{% endif %}</div>
+        <div class="subtitle">{% if exp_type == 'select' %}B.4 嗅觉灵敏度判定{% else %}固定污染源模式 · 10倍→30倍→100倍→...→10万倍{% endif %}</div>
+        <div class="dilution-number" id="dilution-display">--</div>
+        <div class="dilution-label" id="dilution-label">等待加载...</div>
+    </div>
+
+    <div class="main-content" id="main-content">
+        <div style="text-align:center;padding:40px;" id="loading-area">
+            <div style="font-size:32px;margin-bottom:12px;"></div>
+            <div>正在准备实验...</div>
+        </div>
+    </div>
+
+    <div class="back-link">
+        <a href="javascript:window.close();">← 关闭窗口</a>
+    </div>
+
+    <script>
+        const expId = {{ experiment_id }};
+        const expType = '{{ exp_type }}';
+        const userRole = '{{ user_role }}';
+        const isSnifferUser = userRole === 'sniffer';
+        const DILUTION_SEQ = [10, 30, 100, 300, 1000, 3000, 10000, 30000, 100000];
+        const TOTAL_DILUTIONS = DILUTION_SEQ.length;
+        let selectedBag = null;
+        let experimentData = null;
+        let feedbackShown = false;
+        let autoRedirectTimer = null;
+
+        // 格式化稀释倍数显示
+        function fmtDilutionDisplay(d) {
+            if (d >= 10000) return (d / 10000).toFixed(0) + '万';
+            if (d >= 1000) return (d / 1000).toFixed(0) + '千';
+            // 处理 10/3 ≈ 3.33 等非整数稀释级
+            if (d % 1 !== 0) return (Math.round(d * 100) / 100).toFixed(2);
+            return d.toString();
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadExperiment();
+        });
+
+        async function loadExperiment() {
+            try {
+                const resp = await fetch('/api/threshold/experiment/' + expId + '?type=' + expType);
+                const data = await resp.json();
+                if (!data.success) {
+                    document.getElementById('loading-area').innerHTML =
+                        '<div style="color:red;">加载失败: ' + (data.error || '未知错误') + '</div>';
+                    return;
+                }
+                experimentData = data.data;
+                updateUI(experimentData);
+            } catch(e) {
+                document.getElementById('loading-area').innerHTML =
+                    '<div style="color:red;">网络错误: ' + e.message + '</div>';
+            }
+        }
+
+        function updateUI(data) {
+            const exp = data.experiment || {};
+
+            if (exp.status === 'completed') {
+                showCompletedState(data);
+                return;
+            }
+
+            // 所有已配置的梯度都答完了，但还有未配置的梯度 → 等待配气师配置
+            if (data.waiting_for_config) {
+                showWaitingForConfig(data);
+                return;
+            }
+
+            const nextDil = data.next_dilution;
+            if (nextDil === null || nextDil === undefined) {
+                // 所有稀释级别都答完了（全部正确）
+                finishAllCorrect(data);
+                return;
+            }
+
+            document.getElementById('loading-area').style.display = 'none';
+            const dilDisplay = nextDil >= 10000 ? (nextDil/10000).toFixed(0) + '万倍' : nextDil + '倍';
+            document.getElementById('dilution-display').textContent = dilDisplay;
+            document.getElementById('dilution-label').textContent = '稀释倍数 · 3袋中选1袋有臭气';
+
+            renderSniffingUI(data);
+        }
+
+        function showWaitingForConfig(data) {
+            const totalAnswered = data.total_answered || 0;
+            const totalConfigured = data.total_configured || 0;
+
+            document.getElementById('loading-area').style.display = 'none';
+            document.getElementById('dilution-display').textContent = '';
+            document.getElementById('dilution-label').textContent = '等待配气师配置下一梯度';
+
+            document.getElementById('main-content').innerHTML = `
+                <div class="progress-section">
+                    <div class="progress-info">
+                        <span>稀释序列</span>
+                        <span>${totalAnswered} / ${TOTAL_DILUTIONS} (已答)</span>
+                    </div>
+                    <div class="progress-bar-bg">
+                        <div class="progress-bar-fill" style="width:${(totalAnswered / TOTAL_DILUTIONS * 100).toFixed(0)}%"></div>
+                    </div>
+                    <div class="dilution-list">
+                        ${DILUTION_SEQ.map(d => {
+                            const ans = (data.answers || []).find(a => a.dilution_factor === d);
+                            let cls = '';
+                            if (ans) {
+                                cls = ans.is_correct ? 'done-correct' : 'done-wrong';
+                            }
+                            return `<div class="dilution-dot ${cls}" title="${d}倍">
+                                <span class="dnum">${d}</span><span class="dunit">倍</span>
+                            </div>`;
+                        }).join('')}
+                    </div>
+                </div>
+
+                <div class="instruction">
+                    <div class="icon" style="font-size:48px;"></div>
+                    <div class="text">等待配气师配置下一稀释梯度</div>
+                    <div class="hint">当前已配置 ${totalConfigured} 个梯度，已作答 ${totalAnswered} 个<br>配气师配置完成后请刷新此页面</div>
+                </div>
+
+                <div style="text-align:center;margin-top:16px;">
+                    <button class="btn-back" onclick="window.location.reload();"> 刷新页面</button>
+                </div>
+            `;
+            // 自动每5秒刷新一次
+            setTimeout(() => window.location.reload(), 5000);
+        }
+
+        function renderSniffingUI(data) {
+            const nextDil = data.next_dilution;
+            const answers = data.answers || [];
+            const totalAnswered = data.total_answered || 0;
+
+            document.getElementById('main-content').innerHTML = `
+                <!-- 稀释序列进度 -->
+                <div class="progress-section">
+                    <div class="progress-info">
+                        <span>稀释序列</span>
+                        <span>${totalAnswered} / ${TOTAL_DILUTIONS}</span>
+                    </div>
+                    <div class="progress-bar-bg">
+                        <div class="progress-bar-fill" style="width:${(totalAnswered / TOTAL_DILUTIONS * 100).toFixed(0)}%"></div>
+                    </div>
+                    <div class="dilution-list">
+                        ${DILUTION_SEQ.map(d => {
+                            const ans = answers.find(a => a.dilution_factor === d);
+                            let cls = '';
+                            if (ans) {
+                                cls = ans.is_correct ? 'done-correct' : 'done-wrong';
+                            } else if (d === nextDil) {
+                                cls = 'current';
+                            }
+                            return `<div class="dilution-dot ${cls}" title="${d}倍">
+                                <span class="dnum">${d}</span><span class="dunit">倍</span>
+                            </div>`;
+                        }).join('')}
+                    </div>
+                </div>
+
+                <!-- 提示 -->
+                <div class="instruction">
+                    <div class="icon"></div>
+                    <div class="text">3只嗅辨袋中，有1只含有臭气样品</div>
+                    <div class="hint">请嗅辨后选出你认为有臭气的那一只</div>
+                </div>
+
+                <!-- 袋子选择 -->
+                <div class="bag-grid" id="bagGrid">
+                    <div class="bag-card" data-bag="A" onclick="selectBag('A')">
+                        <div class="bag-letter">A</div>
+                        <div class="bag-label">袋 A</div>
+                    </div>
+                    <div class="bag-card" data-bag="B" onclick="selectBag('B')">
+                        <div class="bag-letter">B</div>
+                        <div class="bag-label">袋 B</div>
+                    </div>
+                    <div class="bag-card" data-bag="C" onclick="selectBag('C')">
+                        <div class="bag-letter">C</div>
+                        <div class="bag-label">袋 C</div>
+                    </div>
+                </div>
+
+                <!-- 提交 -->
+                <button class="submit-btn" id="submitBtn" disabled onclick="submitResult()">
+                     确认提交
+                </button>
+                <div class="back-link" style="margin-top:12px;">
+                    <a href="javascript:;" onclick="window.location.reload();"> 刷新</a>
+                </div>
+            `;
+            feedbackShown = false;
+        }
+
+        function selectBag(bag) {
+            selectedBag = bag;
+            document.querySelectorAll('.bag-card').forEach(el => el.classList.remove('selected'));
+            const card = document.querySelector('[data-bag="' + bag + '"]');
+            if (card) card.classList.add('selected');
+            document.getElementById('submitBtn').disabled = false;
+        }
+
+        async function submitResult() {
+            if (!selectedBag || feedbackShown) return;
+
+            // 防御性检查：确保必要数据已加载
+            if (!expId || expId === 0) {
+                alert('实验ID无效，请刷新页面重试');
+                return;
+            }
+            if (!experimentData || experimentData.next_dilution == null) {
+                alert('实验数据未就绪，请等待加载完成或刷新页面');
+                window.location.reload();
+                return;
+            }
+
+            const btn = document.getElementById('submitBtn');
+            btn.disabled = true;
+            btn.textContent = '提交中...';
+
+            try {
+                // 不发送 correct_bag，由服务端验证
+                const resp = await fetch('/api/threshold/submit', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        experiment_id: expId,
+                        dilution_factor: experimentData.next_dilution,
+                        selected_bag: selectedBag,
+                        type: expType
+                    })
+                });
+                const data = await resp.json();
+
+                if (!data.success) {
+                    alert('提交失败: ' + (data.error || '未知错误'));
+                    btn.disabled = false;
+                    btn.textContent = ' 确认提交';
+                    return;
+                }
+
+                const isCorrect = data.data.is_correct;
+                const finished = data.data.experiment_finished;
+
+                // 无论答对答错，展示反馈后统一跳回嗅辨主界面
+                showFeedback(isCorrect, () => {
+                    experimentData = null;
+                    feedbackShown = true;
+                    window.location.replace('/mobile');
+                });
+
+            } catch(e) {
+                alert('网络错误: ' + e.message);
+                btn.disabled = false;
+                btn.textContent = ' 确认提交';
+            }
+        }
+
+        let feedbackCallback = null;
+
+        let feedbackAutoDismissTimer = null;
+        let countdownTimer = null;
+
+        function showFeedback(isCorrect, callback) {
+            feedbackCallback = callback;
+            // 清理之前的超时定时器
+            if (feedbackAutoDismissTimer) { clearTimeout(feedbackAutoDismissTimer); feedbackAutoDismissTimer = null; }
+
+            let countdownSec = 3;
+
+            const overlay = document.createElement('div');
+            overlay.className = 'feedback-overlay';
+            overlay.id = 'feedback-overlay';
+            overlay.innerHTML = `
+                <div class="feedback-card">
+                    <div class="fb-icon">${isCorrect ? '' : ''}</div>
+                    <div class="fb-text" style="color:${isCorrect ? '#10893E' : '#C42B1C'}">
+                        ${isCorrect ? '回答正确！' : '回答错误'}
+                    </div>
+                    <div class="fb-detail" id="fb-countdown-text">
+                        <span id="fb-countdown-num">3</span> 秒后自动返回嗅辨主界面
+                    </div>
+                    <button class="fb-btn ${isCorrect ? 'fb-btn-correct' : 'fb-btn-wrong'}"
+                            id="feedback-dismiss-btn">
+                        返回主菜单
+                    </button>
+                </div>
+            `;
+            document.body.appendChild(overlay);
+
+            // 倒计时显示更新
+            countdownTimer = setInterval(() => {
+                countdownSec--;
+                const numEl = document.getElementById('fb-countdown-num');
+                if (numEl) numEl.textContent = countdownSec.toString();
+            }, 1000);
+
+            let dismissed = false;
+
+            function dismissFeedback() {
+                if (dismissed) return;
+                dismissed = true;
+                clearInterval(countdownTimer);
+                const el = document.getElementById('feedback-overlay');
+                if (el) el.remove();
+                if (feedbackAutoDismissTimer) { clearTimeout(feedbackAutoDismissTimer); feedbackAutoDismissTimer = null; }
+                if (feedbackCallback) {
+                    const cb = feedbackCallback;
+                    feedbackCallback = null;
+                    cb();
+                }
+            }
+
+            document.getElementById('feedback-dismiss-btn').addEventListener('click', dismissFeedback);
+
+            // 3秒后自动跳转回主界面
+            feedbackAutoDismissTimer = setTimeout(dismissFeedback, 3000);
+        }
+
+        function showCompletedState(data) {
+            // 清除之前的自动跳转定时器（如果有）
+            if (autoRedirectTimer) { clearInterval(autoRedirectTimer); autoRedirectTimer = null; }
+
+            const exp = data.experiment || {};
+            const threshold = exp.personal_threshold || data.personal_threshold;
+            const correctMax = exp.correct_max_dilution || data.correct_max_dilution;
+            const wrongFirst = exp.wrong_first_dilution || data.wrong_first_dilution;
+            const answers = data.answers || [];
+            const totalCorrect = answers.filter(a => a.is_correct).length;
+            const totalAnswers = answers.length;
+
+            document.getElementById('dilution-display').textContent = '--';
+            document.getElementById('dilution-label').textContent = '实验完成';
+
+            // 根据用户角色决定跳转目标和按钮文字
+            const mainUrl = isSnifferUser ? '/mobile' : '{{ personnel_url }}';
+            const backLabel = isSnifferUser ? '返回主菜单' : '返回嗅辨资料库';
+
+            let formulaHtml = '';
+            if (threshold != null) {
+                let a1, a2;
+                if (correctMax && wrongFirst) {
+                    a1 = correctMax;
+                    a2 = wrongFirst;
+                } else if (wrongFirst && !correctMax) {
+                    // 无正确答案，a₁取前一稀释级，a₂为首次失误级
+                    a1 = wrongFirst / 3;
+                    a2 = wrongFirst;
+                } else if (correctMax && !wrongFirst) {
+                    // 全部答对
+                    a1 = correctMax;
+                    a2 = correctMax * 3;
+                } else {
+                    a1 = '?';
+                    a2 = '?';
+                }
+                const a1Display = typeof a1 === 'number' ? fmtDilutionDisplay(a1) : a1;
+                const a2Display = typeof a2 === 'number' ? fmtDilutionDisplay(a2) : a2;
+                formulaHtml = `
+                    <div> 正确最大稀释倍数 a₁ = ${a1Display} 倍${correctMax ? '' : '（无正确回答，取前一稀释级）'}</div>
+                    <div> 首次失误稀释倍数 a₂ = ${a2Display} 倍</div>
+                    <div> Xi = (lg ${typeof a1 === 'number' ? a1.toFixed(1) : a1} + lg ${typeof a2 === 'number' ? a2.toFixed(1) : a2}) / 2 = <strong>${threshold.toFixed(2)}</strong></div>
+                `;
+            }
+
+            document.getElementById('main-content').innerHTML = `
+                <div class="completed-state">
+                    <div class="check-icon">${expType === 'select' ? '' : ''}</div>
+                    <div class="result-title">${expType === 'select' ? '选取实验完成' : '嗅辨阈值测定完成'}</div>
+
+                    <div style="margin:20px 0;">
+                        <div class="result-value">${threshold != null ? '10<sup>' + threshold.toFixed(2) + '</sup>' : '--'}</div>
+                        <div class="result-unit">个人嗅觉阈值 Xi = (lg a₁ + lg a₂) / 2</div>
+                    </div>
+
+                    <div class="result-formula">
+                        ${formulaHtml}
+                        <div style="margin-top:8px;"> 答对 ${totalCorrect} / ${totalAnswers} 级稀释</div>
+                    </div>
+
+                    ${isSnifferUser ? `
+                        <button class="btn-back" id="next-round-btn" onclick="window.location.href='/mobile'" style="color:#fff;border:none;cursor:pointer;font-size:16px;padding:14px 32px;background:linear-gradient(135deg,#7c3aed,#5b21b6);border-radius:8px;display:inline-block;">
+                             开始下一轮实验
+                        </button>
+                        <div style="margin-top:12px;font-size:12px;color:#999;">点击按钮返回实验列表，选取下一项实验</div>
+                    ` : `
+                        <a class="btn-back" href="${mainUrl}" style="color:#fff;">← ${backLabel}</a>
+                    `}
+                </div>
+            `;
+
+        }
+
+        async function finishAllCorrect(data) {
+            // 所有稀释级别全答对，手动完成实验 → 统一跳回主界面
+            try {
+                await fetch('/api/threshold/finish/' + expId + '?type=' + expType, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'}
+                });
+            } catch(e) { /* 忽略错误 */ }
+            document.getElementById('loading-area').style.display = 'none';
+            // 3秒后自动跳转
+            setTimeout(() => {
+                window.location.replace('/mobile');
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
