@@ -85,7 +85,7 @@ build.bat
 ## 5. 目录结构
 
 ```
-odor_test_app-clean/
+odor_test_app/
 ├── app.py                   Flask application and all business routes
 ├── entry.py                 Desktop launcher (UAC elevation / firewall / pywebview / splash)
 ├── run.py                   Web server entry point
