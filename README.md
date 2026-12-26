@@ -86,7 +86,8 @@ build.bat
 
 ```
 odor_test_app/
-├── app.py                   Flask application and all business routes
+├── app.py                   App assembly: Flask app, config, hooks, error handlers, db.init_app
+├── config.py                Configuration constants (PACKAGED_MODE, SECRET_KEY)
 ├── entry.py                 Desktop launcher (UAC elevation / firewall / pywebview / splash)
 ├── run.py                   Web server entry point
 ├── models.py                SQLAlchemy data models
@@ -99,6 +100,29 @@ odor_test_app/
 ├── network_manager.py       NIC / LAN mode / hotspot management
 ├── seed_manager.py          Sample experiment data generator
 ├── init_independent_dbs.py  Initialize the standalone databases
+├── common/
+│   ├── auth.py              login_required / role_required / session helpers
+│   ├── constants.py         Shared constants (round labels, threshold dilution sequence)
+│   └── paths.py             data_dir() accessor and misc helpers
+├── services/
+│   ├── db_init.py           Database schema init, migrations, seed data, db readiness flag
+│   ├── experiment_service.py Experiment calculation helpers (threshold, t-test, analysis)
+│   └── cert_pdf.py          Sniffer certificate PDF generation
+├── blueprints/
+│   ├── __init__.py          BLUEPRINTS list and register_blueprints(app)
+│   ├── auth.py              Login / logout / role selection / health
+│   ├── admin.py             Administrator dashboard, user & experiment management
+│   ├── operator.py          Gas operator workspace and experiment preparation pages
+│   ├── experiment.py        Experiment rounds, start, calculate, analysis, PDF export
+│   ├── mobile.py            Sniffer mobile pages and answer submission
+│   ├── personnel.py         Sniffer records, personnel DB, n-butanol records
+│   ├── cert.py              Sniffer certification pages, issuance, certificate DB
+│   ├── sniff_test.py        Sniffer competency tests and mobile test answers
+│   ├── threshold.py         Threshold sniff tests, selection tests, B4 evaluation
+│   ├── network.py           NIC / hotspot / QR code / server info
+│   ├── verification.py      Verification (校核) pages and APIs
+│   ├── review_archive.py    Review (审核) and archive (档案) pages and APIs
+│   └── audit.py             Audit log pages and APIs
 ├── requirements.txt         Python dependencies
 ├── build.bat                PyInstaller build script
 ├── odor_app.spec            PyInstaller spec
