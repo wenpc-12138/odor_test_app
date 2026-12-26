@@ -86,42 +86,41 @@ build.bat
 
 ```
 odor_test_app-clean/
-├── app.py                   Flask 应用与全部业务路由
-├── entry.py                 桌面启动器（UAC 提权 / 防火墙 / pywebview / 启动页）
-├── run.py                   Web 服务启动入口
-├── models.py                SQLAlchemy 数据模型
-├── db_manager.py            人员 / 合格证 / 账户 / 选取实验 独立库封装
-├── calculator.py            HJ 1262 算法：阈值、正解率、t 检验
-├── gb_round.py              国标稀释轮次规则
-├── export_utils.py          PDF / Excel 报告与记录导出
-├── audit_logger.py          操作审计日志
-├── logger_config.py         日志初始化与轮转
-├── network_manager.py       网卡 / 局域网模式 / 热点管理
-├── seed_manager.py          示例实验数据生成
-├── init_independent_dbs.py  初始化独立数据库
-├── requirements.txt         依赖
-├── build.bat                PyInstaller 打包脚本
-├── odor_app.spec            PyInstaller 配置
-├── admin_manifest.xml       Windows 清单（UAC）
+├── app.py                   Flask application and all business routes
+├── entry.py                 Desktop launcher (UAC elevation / firewall / pywebview / splash)
+├── run.py                   Web server entry point
+├── models.py                SQLAlchemy data models
+├── db_manager.py            Standalone DB wrappers: personnel / certification / account / selection
+├── calculator.py            HJ 1262 algorithms: threshold, correct-rate, t-test
+├── gb_round.py              National standard dilution round rules
+├── export_utils.py          PDF / Excel report and record export
+├── audit_logger.py          Operation audit logging
+├── logger_config.py         Logging setup and rotation
+├── network_manager.py       NIC / LAN mode / hotspot management
+├── seed_manager.py          Sample experiment data generator
+├── init_independent_dbs.py  Initialize the standalone databases
+├── requirements.txt         Python dependencies
+├── build.bat                PyInstaller build script
+├── odor_app.spec            PyInstaller spec
+├── admin_manifest.xml       Windows manifest (UAC)
 ├── LICENSE                  MIT License
-├── fonts/                   中文 PDF 导出字体（Noto Sans / Serif SC）
 ├── static/
-│   ├── css/style.css        全局样式
+│   ├── css/style.css        Global styles
 │   └── js/personnel.js, certification.js
-└── templates/               23 个页面模板
-    ├── login.html           登录
-    ├── admin_dashboard.html 管理员工作台
-    ├── pc_dashboard.html    配气师工作台
-    ├── pc_experiment.html   实验详情 · 配气
-    ├── mobile_*.html        嗅辨员手机端
-    ├── threshold_sniff.html 阈值嗅辨测试
-    ├── verification*.html   校核 / 验证
-    ├── review*.html         审核中心
-    ├── archive*.html        档案归档
-    ├── personnel.html       嗅辨员资料
-    ├── certification.html   嗅辨员合格证
-    ├── control_number.html  受控号管理
-    ├── audit_log.html       操作审计日志
+└── templates/               23 Jinja2 page templates
+    ├── login.html           Login
+    ├── admin_dashboard.html Administrator dashboard
+    ├── pc_dashboard.html    Gas operator dashboard
+    ├── pc_experiment.html   Experiment detail · gas preparation
+    ├── mobile_*.html        Sniffer mobile pages
+    ├── threshold_sniff.html Threshold sniff test
+    ├── verification*.html   Verification
+    ├── review*.html         Review center
+    ├── archive*.html        Archive
+    ├── personnel.html       Sniffer records
+    ├── certification.html   Sniffer certification
+    ├── control_number.html  Control number management
+    ├── audit_log.html       Audit log
     └── network_panel.html, qr_modal.html
 ```
 
@@ -196,7 +195,7 @@ port 5000, opens a WebView2 window, and shows a splash screen while polling `/ap
 ## 5. Project Structure
 
 See the annotated tree in section 5 of the Chinese part above — source files at the repository
-root, templates in `templates/`, assets in `static/`, export fonts in `fonts/`.
+root, templates in `templates/`, assets in `static/`.
 
 ## 6. License
 
